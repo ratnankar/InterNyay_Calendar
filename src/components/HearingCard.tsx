@@ -1,11 +1,13 @@
-import React, { useCallback, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
 import { HearingEntry, HearingLeave } from '../types'
 import { applicationFields, badgesOf, chequeFields, hearingFields, roomOf } from '../hearings'
+import { todayKey } from '../dates'
 import { leaveNotice } from '../leave'
 import { listNoOf } from '../listNo'
 import { useNotes } from '../NotesContext'
+import { copyText, openVc } from '../share'
 import { cardShadow, font, makeStyles, radius, readable, theme, withAlpha } from '../theme'
 import Chevron from './Chevron'
 import DetailTable from './DetailTable'
@@ -51,6 +53,20 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
   const judge = leave?.judgeName || e.judgeName
   const vcLink = leave?.vcLink || e.vcLink || undefined
   const badges = badgesOf(e)
+
+  // Join / copy the VC link straight from the card, without opening the full details
+  const [vcNote, setVcNote] = useState<'copied' | 'failed' | null>(null)
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current) }, [])
+  const flash = (v: 'copied' | 'failed') => {
+    setVcNote(v)
+    if (noteTimer.current) clearTimeout(noteTimer.current)
+    noteTimer.current = setTimeout(() => setVcNote(null), 1800)
+  }
+  const joinVc = () => { if (vcLink) openVc(vcLink).then(ok => { if (!ok) flash('failed') }) }
+  const copyVc = () => { if (vcLink) copyText(vcLink.trim()).then(ok => flash(ok ? 'copied' : 'failed')) }
+  // Only for today and later dates: a past hearing has no VC to join, whether or not it was marked heard
+  const showVc = !!vcLink?.trim() && e.date >= todayKey()
 
   // Tapping the top of the card (or "More details") opens the details; tapping it again closes them
   const toggle = useCallback(() => setMore(v => !v), [])
@@ -108,10 +124,24 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
           </View>
         ) : null}
 
+        {showVc ? (
+          <View style={[s.vcPill, { backgroundColor: theme.brand }]}>
+            <Tappable onPress={joinVc} pressedScale={0.97} accessibilityRole="button" accessibilityLabel="Join video conference" style={s.vcJoin}>
+              <Icon name="video" size={15} color={theme.onBrand} />
+              <Text style={s.vcJoinText}>Join VC</Text>
+            </Tappable>
+            <View style={s.vcDivider} />
+            <Tappable onPress={copyVc} pressedScale={0.9} accessibilityRole="button" accessibilityLabel={vcNote === 'copied' ? 'Link copied' : 'Copy video conference link'} style={s.vcCopy}>
+              <Icon name={vcNote === 'copied' ? 'check' : 'copy'} size={14} color={theme.onBrand} />
+            </Tappable>
+          </View>
+        ) : null}
+        {showVc && vcNote === 'failed' ? <Text style={s.vcFail}>Could not copy or open the link</Text> : null}
+
         <Expand open={more}>
           <View style={s.full}>
             {badges.length ? <View style={s.badges}>{badges.map(t => <View key={t} style={s.badge}><Text style={s.badgeText}>{t}</Text></View>)}</View> : null}
-            <DetailTable fields={misc ? applicationFields(e) : hearingFields(e, { judge, vcLink, listNo })} />
+            <DetailTable fields={misc ? applicationFields(e) : hearingFields(e, { judge, vcLink, listNo }).filter(([label]) => label !== 'VC Link')} />
             {misc ? null : <DetailTable title={CHEQUE_TITLE} fields={chequeFields(e)} />}
             <HistoryPanel
               items={misc ? e.applicationHearings : e.caseHistory}
@@ -165,6 +195,12 @@ const useS = makeStyles(() => StyleSheet.create({
   label: { width: 96, flexShrink: 0, ...font.captionLong, color: theme.muted },
   value: { flex: 1, minWidth: 0, ...font.small, color: theme.ink },
   result: { marginTop: 10, borderRadius: radius.sm, borderWidth: 1, padding: 10, gap: 5 },
+  vcPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderRadius: radius.pill, marginTop: 8, overflow: 'hidden' },
+  vcJoin: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 11, paddingRight: 9, paddingVertical: 4 },
+  vcJoinText: { ...font.caption, fontWeight: '700', color: theme.onBrand },
+  vcDivider: { width: 1, alignSelf: 'stretch', marginVertical: 5, backgroundColor: theme.onBrandMuted },
+  vcCopy: { paddingHorizontal: 9, paddingVertical: 4 },
+  vcFail: { ...font.caption, color: theme.danger, marginTop: 4 },
   actions: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 18, marginTop: 8 },
   more: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 4 },
   moreText: { ...font.small, fontWeight: '700', color: theme.brand },

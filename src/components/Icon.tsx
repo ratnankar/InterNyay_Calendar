@@ -37,6 +37,8 @@ const GLYPHS = {
   draw: 'draw',
   edit: 'edit',
   keyboard: 'keyboard',
+  video: 'videocam',
+  copy: 'content-copy',
 } as const satisfies Record<string, Glyph>
 
 export type IconName = keyof typeof GLYPHS
