@@ -8,9 +8,7 @@ import { listNoOf, loadListNos } from '../listNo'
 import { HearingEntry, JudgeLeave } from '../types'
 import { font, makeStyles, readable, theme } from '../theme'
 import EventSheet from './EventSheet'
-import { stagger } from '../motion'
 import IconButton from './IconButton'
-import Reveal from './Reveal'
 import Tappable from './Tappable'
 
 interface Props {
@@ -123,7 +121,7 @@ export default function SearchScreen({ visible, token, entries, judgeLeaves, col
                   </Tappable>
                 </View>
               )
-              return index < 10 ? <Reveal delay={stagger(index)}>{row}</Reveal> : row
+              return row
             }}
           />
         </SafeAreaView>

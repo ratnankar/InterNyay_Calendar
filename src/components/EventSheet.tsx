@@ -17,6 +17,7 @@ import Icon, { IconName } from './Icon'
 import IconButton from './IconButton'
 import Sheet from './Sheet'
 import SheetScroll from './SheetScroll'
+import { GestureDetector } from 'react-native-gesture-handler'
 import { SheetDragContext } from './sheetDrag'
 import Tappable from './Tappable'
 
@@ -47,7 +48,8 @@ function Row({ icon, title, sub, children }: { icon: IconName; title?: string; s
 // The coloured top of the sheet takes part in the drag-down-to-close gesture owned by <Sheet>
 function DragHead({ style, children }: { style: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const drag = useContext(SheetDragContext)
-  return <View style={style} {...drag?.header}>{children}</View>
+  const head = <View style={style} collapsable={false}>{children}</View>
+  return drag ? <GestureDetector gesture={drag.header()}>{head}</GestureDetector> : head
 }
 
 export default function EventSheet({ token, entry: e, colour, judgeLeaves, onNote, onClose }: Props) {

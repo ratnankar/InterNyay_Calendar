@@ -1,5 +1,6 @@
 import { useContext } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { GestureDetector } from 'react-native-gesture-handler'
 import { SheetDragContext } from './sheetDrag'
 import { Text } from '../ui'
 import { font, makeStyles, radius, theme } from '../theme'
@@ -19,8 +20,8 @@ export default function SheetHeader({ title, subtitle, badge, onClose, onPrev, o
   const s = useS()
   const { dialog } = useLayout()
   const drag = useContext(SheetDragContext)
-  return (
-    <View style={[s.wrap, dialog && s.wrapDialog]} {...drag?.header}>
+  const head = (
+    <View style={[s.wrap, dialog && s.wrapDialog]}>
       {dialog ? null : <View style={s.grabber} />}
       <View style={s.row}>
         <View style={s.text}>
@@ -38,6 +39,7 @@ export default function SheetHeader({ title, subtitle, badge, onClose, onPrev, o
       </View>
     </View>
   )
+  return drag ? <GestureDetector gesture={drag.header()}>{head}</GestureDetector> : head
 }
 
 const useS = makeStyles(() => StyleSheet.create({

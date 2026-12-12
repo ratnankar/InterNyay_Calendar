@@ -9,8 +9,7 @@ Already done in this project
 
 ## 1. Install and check (on your PC)
     npm install
-    npx expo install expo-splash-screen      # optional: custom splash, then add to app.json plugins:
-    #   ["expo-splash-screen", {"backgroundColor":"#0A1628","image":"./assets/splash-icon.png","imageWidth":200}]
+    npx expo install expo-splash-screen      # already listed in app.json plugins (assets/splash-logo.png on navy #0A1628)
     npm run check
 
 ## 2. Build once to get the signing fingerprint

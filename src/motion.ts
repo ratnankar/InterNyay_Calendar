@@ -1,5 +1,9 @@
+import { tickHaptic } from './haptics'
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { AccessibilityInfo, Animated, Easing, LayoutAnimation, PanResponder, Platform, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, Animated, Easing, LayoutAnimation, Platform, useWindowDimensions } from 'react-native'
+import { Gesture } from 'react-native-gesture-handler'
+import { cancelAnimation, Easing as UIEasing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { useAnimatedValue } from './hooks'
 
 export const native = Platform.OS !== 'web'
@@ -10,10 +14,8 @@ export const duration = { fast: 140, base: 240, slow: 420 }
 export const ease = {
   // Things that resize or move inside a screen: expanding cards, list reveals, month slides, chevrons
   standard: Easing.bezier(0.2, 0, 0, 1),
-  // Large surfaces arriving (the menu panel): quick start, long soft landing
-  enter: Easing.bezier(0.05, 0.7, 0.1, 1),
-  // Surfaces and content leaving: a gentle pick-up
-  exit: Easing.bezier(0.4, 0, 1, 1),
+  // Surfaces and content leaving: ease-out too, so they react the moment they are asked to
+  exit: Easing.bezier(0.23, 1, 0.32, 1),
 }
 
 const easeOut = ease.standard
@@ -70,108 +72,60 @@ export function useSlideIn(order: number, fadeFrom = 0.3) {
   return { opacity: fade, transform: [{ translateX: shift }] }
 }
 
-interface FadePagerInput {
-  reach: number
-  step: (delta: number) => void
-  up?: () => void
-  reduced: boolean
-}
+const UI_OUT = UIEasing.bezier(0.2, 0, 0, 1)
 
-function createFadePager(x: Animated.Value, fade: Animated.Value, distance: number) {
-  const input: FadePagerInput = { reach: 0, step: () => undefined, reduced: false }
-  let pending = 0
-  let busy = false
-
-  const settle = () => {
-    Animated.parallel([
-      Animated.timing(x, { toValue: 0, duration: duration.fast, easing: easeOut, useNativeDriver: native }),
-      Animated.timing(fade, { toValue: 1, duration: duration.fast, easing: easeOut, useNativeDriver: native }),
-    ]).start()
-  }
-
-  const responder = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => {
-      if (busy) return false
-      const sideways = Math.abs(g.dx) > 14 && Math.abs(g.dx) > Math.abs(g.dy) * 1.6
-      const upward = !!input.up && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6
-      return sideways || upward
-    },
-    onPanResponderMove: (_, g) => {
-      if (input.reduced || Math.abs(g.dy) > Math.abs(g.dx)) return
-      x.setValue(g.dx * 0.55)
-      fade.setValue(1 - Math.min(0.45, Math.abs(g.dx) / 400))
-    },
-    onPanResponderRelease: (_, g) => {
-      if (Math.abs(g.dy) > Math.abs(g.dx)) {
-        settle()
-        if (g.dy <= -distance) input.up?.()
-        return
-      }
-      const commit = Math.abs(g.dx) >= distance || (Math.abs(g.vx) > 0.5 && Math.abs(g.dx) > 20)
-      if (!commit) { settle(); return }
-      const dir = g.dx < 0 ? 1 : -1
-      if (input.reduced) { input.step(dir); return }
-      busy = true
-      pending = dir
-      Animated.parallel([
-        Animated.timing(x, { toValue: -dir * input.reach, duration: 110, easing: ease.exit, useNativeDriver: native }),
-        Animated.timing(fade, { toValue: 0, duration: 110, easing: ease.exit, useNativeDriver: native }),
-      ]).start(() => {
-        input.step(dir)
-        // Safety net: if the month did not change, bring the old one back
-        setTimeout(() => {
-          if (pending === 0) return
-          pending = 0
-          busy = false
-          x.setValue(0)
-          fade.setValue(1)
-        }, 600)
-      })
-    },
-    onPanResponderTerminate: () => settle(),
-  })
-
-  return {
-    responder,
-    sync: (next: FadePagerInput) => { input.reach = next.reach; input.step = next.step; input.up = next.up; input.reduced = next.reduced },
-    arrive: () => {
-      busy = false
-      const fromSwipe = pending !== 0
-      pending = 0
-      return { fromSwipe, reach: input.reach }
-    },
-  }
-}
-
-// Month swiping: the month follows the finger, slides out when released, then the next month slides in.
-// Changes that do not come from a swipe (arrows, keys, pickers) get a short slide-in instead.
-export function useFadePager(order: number, onStep: (delta: number) => void, onUp?: () => void, distance = 48) {
+// Small month swiping: the month follows the finger, fades out when released, then the next one slides in.
+// The finger and the animation both run on the UI thread.
+export function useFadePager(order: number, onStep: (delta: number) => void, distance = 48) {
   const reduce = useReduceMotion()
   const { width } = useWindowDimensions()
-  const x = useAnimatedValue(0)
-  const fade = useAnimatedValue(1)
+  const reach = Math.min(120, width * 0.3)
+  const x = useSharedValue(0)
+  const fade = useSharedValue(1)
+  const swiped = useSharedValue(false)
   const last = useRef(order)
-  const [pager] = useState(() => createFadePager(x, fade, distance))
 
-  useEffect(() => {
-    pager.sync({ reach: Math.min(120, width * 0.3), step: onStep, up: onUp, reduced: reduce })
-  })
+  const gesture = Gesture.Pan()
+    .activeOffsetX([-14, 14])
+    .failOffsetY([-14, 14])
+    .onUpdate(e => {
+      if (reduce) return
+      x.set(e.translationX * 0.55)
+      fade.set(1 - Math.min(0.45, Math.abs(e.translationX) / 400))
+    })
+    .onEnd((e, success) => {
+      const dx = e.translationX
+      const commit = success && (Math.abs(dx) >= distance || (Math.abs(e.velocityX) > 500 && Math.abs(dx) > 20))
+      if (!commit) {
+        x.set(withTiming(0, { duration: duration.fast, easing: UI_OUT }))
+        fade.set(withTiming(1, { duration: duration.fast }))
+        return
+      }
+      const dir = dx < 0 ? 1 : -1
+      scheduleOnRN(tickHaptic)
+      if (reduce) { scheduleOnRN(onStep, dir); return }
+      swiped.set(true)
+      fade.set(withTiming(0, { duration: 110 }))
+      x.set(withTiming(-dir * reach, { duration: 110, easing: UI_OUT }, finished => {
+        if (finished) scheduleOnRN(onStep, dir)
+      }))
+    })
 
   useEffect(() => {
     if (last.current === order) return
     const direction = order > last.current ? 1 : -1
     last.current = order
-    const { fromSwipe, reach } = pager.arrive()
-    if (reduce) { x.setValue(0); fade.setValue(1); return }
-    x.setValue(direction * (fromSwipe ? reach : 28))
-    fade.setValue(fromSwipe ? 0 : 0.3)
-    Animated.parallel([
-      Animated.timing(x, { toValue: 0, duration: duration.base, easing: easeOut, useNativeDriver: native }),
-      Animated.timing(fade, { toValue: 1, duration: duration.base, easing: easeOut, useNativeDriver: native }),
-    ]).start()
-  }, [order, reduce, x, fade, pager])
+    const fromSwipe = swiped.get()
+    swiped.set(false)
+    if (reduce) { x.set(0); fade.set(1); return }
+    x.set(direction * (fromSwipe ? reach : 28))
+    fade.set(fromSwipe ? 0 : 0.3)
+    x.set(withTiming(0, { duration: duration.base, easing: UI_OUT }))
+    fade.set(withTiming(1, { duration: duration.base, easing: UI_OUT }))
+  }, [order, reduce, reach, x, fade, swiped])
 
-  return { style: { opacity: fade, transform: [{ translateX: x }] }, handlers: pager.responder.panHandlers }
+  const style = useAnimatedStyle(() => ({ opacity: fade.get(), transform: [{ translateX: x.get() }] }))
+  return { style, gesture }
 }
 
 export const MONTH_SPAN = 1000
@@ -180,136 +134,80 @@ export const MONTH_SPAN = 1000
 const MONTH_SLIDE = 300
 const MONTH_MIN = 170
 // Starts at the speed of the finger and eases to a stop
-const MONTH_EASE = Easing.bezier(0.25, 0.8, 0.25, 1)
-
-interface PagerInput {
-  width: number
-  rest: number
-  step: (delta: number) => void
-  up?: () => void
-  reduced: boolean
-}
-
-// x is the strip's absolute position: month number n sits at (n - base) * width and x is always
-// -(shown month - base) * width at rest, so a swipe ends exactly where the next month's own position is.
-// Nothing is ever reset or re-centred afterwards (that reset landing a frame apart from the new layout was
-// the flash of wrong colours), the neighbours that are mounted just move along with the shown month.
-function createMonthPager(x: Animated.Value, distance: number) {
-  const input: PagerInput = { width: 0, rest: 0, step: () => undefined, reduced: false }
-  let pending = 0
-  let busy = false
-  let parked: number | null = null
-  let timer: ReturnType<typeof setTimeout> | null = null
-
-  const settle = () => {
-    const to = input.rest
-    Animated.timing(x, { toValue: to, duration: duration.fast, easing: easeOut, useNativeDriver: native }).start(({ finished }) => { if (finished) x.setValue(to) })
-  }
-
-  const responder = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => {
-      const sideways = Math.abs(g.dx) > 8 && Math.abs(g.dx) > Math.abs(g.dy) * 1.4
-      const upward = !busy && !!input.up && g.dy < -14 && Math.abs(g.dy) > Math.abs(g.dx) * 1.6
-      return sideways || upward
-    },
-    onPanResponderGrant: () => { x.stopAnimation() },
-    onPanResponderMove: (_, g) => {
-      if (input.reduced || input.width <= 0 || Math.abs(g.dy) > Math.abs(g.dx)) return
-      x.setValue(input.rest + Math.max(-input.width, Math.min(input.width, g.dx)))
-    },
-    onPanResponderRelease: (_, g) => {
-      if (Math.abs(g.dy) > Math.abs(g.dx)) {
-        settle()
-        if (g.dy <= -distance) input.up?.()
-        return
-      }
-      const commit = Math.abs(g.dx) >= distance || (Math.abs(g.vx) > 0.35 && Math.abs(g.dx) > 16)
-      if (!commit) { settle(); return }
-      const dir = g.dx < 0 ? 1 : -1
-      if (input.reduced || input.width <= 0) { input.step(dir); return }
-      busy = true
-      pending = dir
-      const target = input.rest - dir * input.width
-      parked = target
-      // Finish from wherever the finger let go; a faster flick finishes faster
-      const remaining = Math.max(0, input.width - Math.abs(g.dx))
-      const fast = Math.min(1, Math.abs(g.vx) / 2)
-      const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / input.width) * MONTH_SLIDE + 90 - fast * 60)))
-      // The slide runs on the native side, so the screen can change the month at the same time: nothing is left to
-      // do on the JS side when the slide ends, which is what made it stutter at the end
-      Animated.timing(x, { toValue: target, duration: ms, easing: MONTH_EASE, useNativeDriver: native }).start(({ finished }) => {
-        if (!finished || pending === 0) return
-        // Safety net: if the month did not change, bring the old one back
-        timer = setTimeout(() => {
-          if (pending === 0) return
-          pending = 0
-          busy = false
-          parked = null
-          settle()
-        }, 600)
-      })
-      input.step(dir)
-    },
-    onPanResponderTerminate: () => settle(),
-  })
-
-  return {
-    responder,
-    sync: (next: PagerInput) => { input.width = next.width; input.rest = next.rest; input.step = next.step; input.up = next.up; input.reduced = next.reduced },
-    // The shown month changed. True when a swipe already carried the strip to where it belongs.
-    arrive: (target: number) => {
-      busy = false
-      pending = 0
-      if (timer) { clearTimeout(timer); timer = null }
-      const done = parked !== null && Math.abs(parked - target) < 0.5
-      parked = null
-      return done
-    },
-  }
-}
+const MONTH_EASE = UIEasing.bezier(0.25, 0.8, 0.25, 1)
 
 // Month sliding, like Google Calendar: the previous, current and next month sit side by side and the whole
-// strip follows the finger, so the neighbouring month slides in as the current one slides out. Nothing fades.
-// Changes that do not come from a swipe (arrows, keys, pickers) glide the same way.
+// strip follows the finger. x is the strip's absolute position (month n sits at (n - base) * width), so a
+// swipe ends exactly where the next month's own position is and nothing is reset afterwards.
 // `place(n)` is the left edge of month number n (year * 12 + month) inside the strip.
 export function useMonthSlider(order: number, width: number, onStep: (delta: number) => void, onUp?: () => void, distance = 48) {
   const reduce = useReduceMotion()
-  const x = useAnimatedValue(0)
   const [base, setBase] = useState(order)
-  const lastBase = useRef(base)
-  const last = useRef(order)
-  const lastWidth = useRef(width)
-  const [pager] = useState(() => createMonthPager(x, distance))
   // Far from where the strip started (a jump of years): start counting again from here
   if (Math.abs(order - base) > MONTH_SPAN - 3) setBase(order)
   const rest = -(order - base) * width
+  const x = useSharedValue(rest)
+  // Where the strip belongs, kept on the UI thread so a quick second swipe starts from the right month
+  const home = useSharedValue(rest)
+  const swiped = useSharedValue(false)
+  const lastBase = useRef(base)
+  const last = useRef(order)
+  const lastWidth = useRef(width)
 
-  useEffect(() => {
-    pager.sync({ width, rest, step: onStep, up: onUp, reduced: reduce })
-  })
+  const sideways = Gesture.Pan()
+    .activeOffsetX([-8, 8])
+    .failOffsetY([-12, 12])
+    .onStart(() => { cancelAnimation(x) })
+    .onUpdate(e => {
+      if (!reduce && width > 0) x.set(home.get() + Math.max(-width, Math.min(width, e.translationX)))
+    })
+    .onEnd((e, success) => {
+      const dx = e.translationX
+      const commit = success && (Math.abs(dx) >= distance || (Math.abs(e.velocityX) > 350 && Math.abs(dx) > 16))
+      if (!commit) {
+        x.set(withTiming(home.get(), { duration: duration.fast, easing: UI_OUT }))
+        return
+      }
+      const dir = dx < 0 ? 1 : -1
+      scheduleOnRN(tickHaptic)
+      if (!reduce && width > 0) {
+        home.set(home.get() - dir * width)
+        swiped.set(true)
+        // Finish from wherever the finger let go; a faster flick finishes faster
+        const remaining = Math.max(0, width - Math.abs(dx))
+        const fast = Math.min(1, Math.abs(e.velocityX) / 2000)
+        const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / width) * MONTH_SLIDE + 90 - fast * 60)))
+        x.set(withTiming(home.get(), { duration: ms, easing: MONTH_EASE }))
+      }
+      scheduleOnRN(onStep, dir)
+    })
+
+  const upward = Gesture.Pan()
+    .enabled(!!onUp)
+    .activeOffsetY(-14)
+    .failOffsetX([-14, 14])
+    .onEnd((e, success) => {
+      if (success && onUp && e.translationY <= -distance) scheduleOnRN(onUp)
+    })
 
   useLayoutEffect(() => {
-    if (lastBase.current !== base) {
-      lastBase.current = base
-      last.current = order
-      pager.arrive(rest)
-      x.stopAnimation()
-      x.setValue(rest)
-      return
-    }
+    const restarted = lastBase.current !== base
     const delta = order - last.current
     const resized = lastWidth.current !== width
+    lastBase.current = base
     last.current = order
     lastWidth.current = width
-    if (delta === 0 && !resized) return
-    const carried = delta !== 0 && pager.arrive(rest)
+    if (!restarted && delta === 0 && !resized) return
+    const carried = !restarted && !resized && swiped.get()
+    swiped.set(false)
     if (carried) return
-    if (reduce || resized || width <= 0 || Math.abs(delta) !== 1) { x.stopAnimation(); x.setValue(rest); return }
-    Animated.timing(x, { toValue: rest, duration: MONTH_SLIDE, easing: MONTH_EASE, useNativeDriver: native }).start(({ finished }) => { if (finished) x.setValue(rest) })
-  }, [order, base, reduce, width, rest, x, pager])
+    home.set(rest)
+    if (restarted || reduce || resized || width <= 0 || Math.abs(delta) !== 1) x.set(rest)
+    else x.set(withTiming(rest, { duration: MONTH_SLIDE, easing: MONTH_EASE }))
+  }, [order, base, reduce, width, rest, x, home, swiped])
 
-  // Left edge of month n inside the strip, which is MONTH_SPAN months wide on each side of the starting month so
-  // that every month, including the neighbours sliding in, always lies inside the strip's own bounds
+  const style = useAnimatedStyle(() => ({ transform: [{ translateX: x.get() }] }))
+  // MONTH_SPAN months of room on each side, so every month, including neighbours sliding in, lies inside the strip
   const place = (n: number) => (n - base + MONTH_SPAN) * width
-  return { x, handlers: pager.responder.panHandlers, place }
+  return { style, gesture: Gesture.Race(sideways, upward), place }
 }

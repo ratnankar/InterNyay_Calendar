@@ -168,7 +168,7 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
   }
 
   let order = 0
-  const next = () => 100 + stagger(order++)
+  const next = () => 40 + stagger(order++)
 
   return (
     <Sheet visible={!!date} onClose={onClose}>

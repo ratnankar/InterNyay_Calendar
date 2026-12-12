@@ -1,3 +1,4 @@
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 import { useFonts } from 'expo-font'
@@ -48,6 +49,7 @@ function Root() {
 
 export default function App() {
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider>
       <AuthProvider>
         <SettingsProvider>
@@ -59,6 +61,7 @@ export default function App() {
         </SettingsProvider>
       </AuthProvider>
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   )
 }
 

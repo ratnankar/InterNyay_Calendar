@@ -1,8 +1,11 @@
-import React, { useMemo, useState } from 'react'
-import { Animated, Pressable, RefreshControlProps, ScrollView, StyleSheet, View } from 'react-native'
+import React, { useEffect, useMemo, useState } from 'react'
+import { Animated, Easing, Pressable, RefreshControlProps, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
 import { dateKey, MONTHS, monthOffset, todayKey, weekdayNames } from '../dates'
-import { MONTH_SPAN, useMonthSlider } from '../motion'
+import { useAnimatedValue } from '../hooks'
+import { GestureDetector } from 'react-native-gesture-handler'
+import Reanimated from 'react-native-reanimated'
+import { MONTH_SPAN, native, useMonthSlider, useReduceMotion } from '../motion'
 import { firstParty, inCourts } from '../hearings'
 import { leaveForEntry } from '../leave'
 import { itemOf } from '../listNo'
@@ -22,6 +25,8 @@ interface Props {
   judgeLeaves: JudgeLeave[]
   selectedCourt: string[]
   selected?: string
+  // A date picked from the side calendar: its cell pops once (a new `id` plays it again)
+  flash?: { date: string; id: number }
   colourOf: (court: string) => string
   onSelectDate: (key: string) => void
   onChangeMonth: (delta: number) => void
@@ -49,12 +54,23 @@ interface CellProps {
   capacity: number
   roomy: boolean
   chipH: number
+  flashId?: number
   onSelect: (key: string) => void
 }
 
 // One day. Memoised, so picking a date or changing the month only redraws the cells that actually changed.
-const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, isSelected, chips, capacity, roomy, chipH, onSelect }: CellProps) {
+const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, isSelected, chips, capacity, roomy, chipH, flashId, onSelect }: CellProps) {
   const s = useS()
+  const reduce = useReduceMotion()
+  const pop = useAnimatedValue(0)
+  // Plays when the date is picked from the side calendar: the cell swells slightly and a brand-coloured wash fades out
+  useEffect(() => {
+    if (flashId === undefined || reduce) return
+    pop.setValue(1)
+    const run = Animated.timing(pop, { toValue: 0, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: native })
+    run.start()
+    return () => run.stop()
+  }, [flashId, reduce, pop])
   const overflow = chips.length > capacity
   const visible = overflow ? chips.slice(0, Math.max(1, capacity - 1)) : chips
   const hidden = chips.length - visible.length
@@ -67,7 +83,8 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
       unstable_pressDelay={120}
     >
       {(state) => (
-      <View style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed]}>
+      <Animated.View style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
+      <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} />
       <View style={[s.num, isSelected && !isToday && s.numSelected, isToday && s.numToday]}>
         <Text style={[s.numText, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday]}>
           {startOfMonth ? `${day} ${monthName.slice(0, 3)}` : day}
@@ -85,7 +102,7 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
         )
       })}
       {hidden > 0 ? <Text style={s.more}>{hidden} more</Text> : null}
-      </View>
+      </Animated.View>
       )}
     </Pressable>
   )
@@ -103,12 +120,13 @@ interface GridProps {
   judgeLeaves: JudgeLeave[]
   selectedCourt: string[]
   selected?: string
+  flash?: { date: string; id: number }
   colourOf: (court: string) => string
   onSelectDate: (key: string) => void
 }
 
 // One month's grid. Three of these sit side by side so the neighbouring months are already there while sliding.
-const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, colourOf, onSelectDate }: GridProps) {
+const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate }: GridProps) {
   const s = useS()
   const today = todayKey()
   const first = monthOffset(year, month)
@@ -164,6 +182,7 @@ const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, 
               capacity={capacity}
               roomy={roomy}
               chipH={chipH}
+              flashId={flash && flash.date === c.key ? flash.id : undefined}
               onSelect={onSelectDate}
             />
           ))}
@@ -173,7 +192,7 @@ const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, 
   )
 })
 
-function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, colourOf, onSelectDate, onChangeMonth, onSwipeUp, refreshControl }: Props) {
+function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate, onChangeMonth, onSwipeUp, refreshControl }: Props) {
   const s = useS()
   const [viewport, setViewport] = useState(0)
   const [width, setWidth] = useState(0)
@@ -187,7 +206,7 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
   const pager = useMonthSlider(year * 12 + month, width, onChangeMonth, scrolls ? undefined : onSwipeUp)
 
   const names = weekdayNames().map(n => n.slice(0, 3))
-  const shared = { width, viewport, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, colourOf, onSelectDate }
+  const shared = { width, viewport, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate }
   // Previous, current and next month, each at its own fixed place in the strip
   const months = [-1, 0, 1].map(d => {
     const date = new Date(year, month + d, 1)
@@ -198,14 +217,15 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
   const trackHeightValue = Math.max(...months.map(c => Math.max(MIN_ROW, viewport ? viewport / c.rows : MIN_ROW) * c.rows))
 
   const trackHeight = trackHeightValue
-  const headStyle = useMemo(() => [s.headTrack, { width: width * (2 * MONTH_SPAN + 1), left: -MONTH_SPAN * width, transform: [{ translateX: pager.x }] }], [s, width, pager.x])
-  const trackStyle = useMemo(() => [s.track, { width: width * (2 * MONTH_SPAN + 1), left: -MONTH_SPAN * width, height: trackHeight, transform: [{ translateX: pager.x }] }], [s, width, trackHeight, pager.x])
+  const headStyle = useMemo(() => [s.headTrack, { width: width * (2 * MONTH_SPAN + 1), left: -MONTH_SPAN * width, }, pager.style], [s, width, pager.style])
+  const trackStyle = useMemo(() => [s.track, { width: width * (2 * MONTH_SPAN + 1), left: -MONTH_SPAN * width, height: trackHeight, }, pager.style], [s, width, trackHeight, pager.style])
 
   return (
     <View style={s.wrap} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
       <View style={s.weekdays}>
         {width > 0 ? (
-          <Animated.View {...pager.handlers} style={headStyle}>
+          <GestureDetector gesture={pager.gesture}>
+          <Reanimated.View style={headStyle}>
             {months.map(c => (
               <View key={c.n} style={[s.headSlot, { width, left: pager.place(c.n) }]}>
                 {names.map((l, i) => (
@@ -215,7 +235,8 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
                 ))}
               </View>
             ))}
-          </Animated.View>
+          </Reanimated.View>
+          </GestureDetector>
         ) : null}
       </View>
 
@@ -229,16 +250,17 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
         directionalLockEnabled
       >
         {width > 0 ? (
-          <Animated.View
-            {...pager.handlers}
-            style={trackStyle}
+          <GestureDetector gesture={pager.gesture}>
+          <Reanimated.View
+                        style={trackStyle}
           >
             {months.map(c => (
               <View key={c.n} style={[s.slot, { width, left: pager.place(c.n) }]}>
                 <MonthGrid year={c.y} month={c.m} {...shared} />
               </View>
             ))}
-          </Animated.View>
+          </Reanimated.View>
+          </GestureDetector>
         ) : null}
       </ScrollView>
     </View>
@@ -261,6 +283,8 @@ const useS = makeStyles(() => StyleSheet.create({
   tile: { flex: 1, alignItems: 'stretch', paddingTop: 5, borderRadius: 6, backgroundColor: theme.card },
   cellHover: { backgroundColor: theme.hoverSoft },
   cellPressed: { backgroundColor: theme.hover },
+  tileSelected: { backgroundColor: theme.blueSoft, borderWidth: 1.5, borderColor: theme.brand },
+  flash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 6, backgroundColor: withAlpha(theme.brand, 0.28) },
   num: { alignSelf: 'center', minWidth: 24, height: 24, paddingHorizontal: 5, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
   numSelected: { backgroundColor: theme.blueSoft },
   numTextSelected: { color: theme.brand, fontWeight: '700' },

@@ -84,7 +84,7 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
                 <Text style={[s.chipText, { color: readable(colour).ink }]} numberOfLines={1}>{e.court}</Text>
               </View>
             )}
-            {e.courtNo ? <Text style={s.courtNo}>Court No. {e.courtNo}</Text> : null}
+            {e.courtNo ? <View style={s.courtNo}><Text style={s.courtNoText}>Court No. {e.courtNo}</Text></View> : null}
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText}>Misc. application</Text></View> : null}
             {!e.upcoming ? <Text style={s.heard}>Heard</Text> : null}
             {listNo ? <View style={s.listNo}><Text style={s.listNoText}>List no. {listNo}</Text></View> : null}
@@ -176,7 +176,8 @@ const useS = makeStyles(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
   chip: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '60%' },
   chipText: { ...font.caption, fontWeight: '700' },
-  courtNo: { ...font.caption, color: theme.muted },
+  courtNo: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  courtNoText: { ...font.caption, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
   miscTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   miscTagText: { ...font.caption, fontWeight: '700', color: theme.ink },
   heard: { ...font.micro, color: theme.muted, borderWidth: 1, borderColor: theme.line, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },

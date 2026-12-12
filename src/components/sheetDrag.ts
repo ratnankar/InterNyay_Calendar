@@ -1,12 +1,11 @@
 import { createContext } from 'react'
-import { GestureResponderHandlers } from 'react-native'
+import type { Gesture } from 'react-native-gesture-handler'
 
 // Lets the header and the scrolling body of a sheet take part in the "drag down to close" gesture owned by <Sheet>
 export interface SheetDrag {
-  header: GestureResponderHandlers
-  body: GestureResponderHandlers
-  // The body reports whether it is scrolled to the very top; only then may a downward drag close the sheet
-  setAtTop: (top: boolean) => void
+  header: () => ReturnType<typeof Gesture.Pan>
+  // fromTop says whether the list was at its very top when the finger landed; only then may the drag move the sheet
+  body: (fromTop: () => boolean) => ReturnType<typeof Gesture.Pan>
 }
 
 export const SheetDragContext = createContext<SheetDrag | null>(null)

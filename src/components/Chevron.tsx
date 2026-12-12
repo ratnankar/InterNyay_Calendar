@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react'
+import { useEffect } from 'react'
 import { Animated } from 'react-native'
 import { useAnimatedValue } from '../hooks'
 import { duration, ease, native, useReduceMotion } from '../motion'

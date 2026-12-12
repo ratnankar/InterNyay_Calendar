@@ -1,11 +1,14 @@
 import { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Keyboard, LayoutChangeEvent, PanResponder, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Keyboard, LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import Reanimated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { Text } from '../ui'
-import { useAnimatedValue, useLatest, useOnChange } from '../hooks'
+import { useLatest, useOnChange } from '../hooks'
 import { longDate, MONTHS, parseKey } from '../dates'
 import { noCourtSelected } from '../hearings'
 import { leaveForEntry, leavesOn, sameCourt } from '../leave'
-import { native, useReduceMotion } from '../motion'
+import { useReduceMotion } from '../motion'
 import { font, liftShadow, makeStyles, radius, theme } from '../theme'
 import { HearingEntry, JudgeLeave } from '../types'
 import Icon from './Icon'
@@ -23,35 +26,10 @@ const singleCourt = (selected: string[]) => {
   return courts.length === 1 ? courts : []
 }
 
+// The panel comes to rest without bouncing past its end
+const SETTLE = { duration: 300, dampingRatio: 1, overshootClamping: true }
+
 const panelHeightOf = (zone: number) => Math.max(MIN_PANEL, Math.min(MAX_PANEL, Math.round(zone * 0.8)))
-
-interface PanInput {
-  limit: number
-  settle: (target: boolean, vy: number) => void
-  change: (open: boolean) => void
-}
-
-function createLeavePan(y: Animated.Value) {
-  const input: PanInput = { limit: 0, settle: () => undefined, change: () => undefined }
-  let start = 0
-
-  const responder = PanResponder.create({
-    onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-    onPanResponderGrant: () => y.stopAnimation(v => { start = v }),
-    onPanResponderMove: (_, g) => y.setValue(Math.min(input.limit, Math.max(0, start + g.dy))),
-    onPanResponderRelease: (_, g) => {
-      const v = Math.min(input.limit, Math.max(0, start + g.dy))
-      const target = g.vy < -0.4 ? true : g.vy > 0.4 ? false : v < input.limit / 2
-      input.settle(target, g.vy)
-      input.change(target)
-    },
-  })
-
-  return {
-    responder,
-    sync: (next: PanInput) => { input.limit = next.limit; input.settle = next.settle; input.change = next.change },
-  }
-}
 
 interface Props {
   open: boolean
@@ -114,28 +92,27 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
   const shownHeight = lift > 0 ? Math.max(200, Math.min(panelHeight, zoneHeight - lift - 8)) : panelHeight
   const handleHeight = HANDLE_HEIGHT + bottomInset
   const closedY = panelHeight - handleHeight
-  const y = useAnimatedValue(closedY)
+  const y = useSharedValue(closedY)
   const getLimit = useLatest(closedY)
   const getOpen = useLatest(open)
 
   // The panel carries on at the speed the finger let go with, then comes to rest without bouncing past its end
-  const settle = useCallback((target: boolean, vy = 0) => {
+  const settle = useCallback((target: boolean) => {
     const to = target ? 0 : getLimit()
-    if (reduce) { y.setValue(to); return }
-    Animated.spring(y, { toValue: to, velocity: vy * 1000, damping: 30, stiffness: 320, mass: 1, overshootClamping: true, useNativeDriver: native }).start()
+    y.set(reduce ? to : withSpring(to, SETTLE))
   }, [y, reduce, getLimit])
 
   // The panel is only drawn once it has been put at its real closed position, so it never flashes open on reload
   const placed = zoneHeight > 0
   const onZoneLayout = (e: LayoutChangeEvent) => {
     const height = e.nativeEvent.layout.height
-    y.setValue(getOpen() ? 0 : panelHeightOf(height) - handleHeight)
+    y.set(getOpen() ? 0 : panelHeightOf(height) - handleHeight)
     setZoneHeight(height)
   }
 
   useEffect(() => {
     if (zoneHeight <= 0) return
-    y.setValue(getOpen() ? 0 : closedY)
+    y.set(getOpen() ? 0 : closedY)
   }, [closedY, zoneHeight, y, getOpen])
 
   useEffect(() => { if (placed) settle(open) }, [open, settle, placed])
@@ -144,10 +121,22 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
     if (courts) setChips(chosen(courts))
   })
 
-  const [pan] = useState(() => createLeavePan(y))
-  useEffect(() => {
-    pan.sync({ limit: closedY, settle, change: onOpenChange })
-  })
+  // Dragging the handle: the panel follows the finger on the UI thread and keeps its speed on release
+  const from = useSharedValue(0)
+  const pan = Gesture.Pan()
+    .activeOffsetY([-6, 6])
+    .failOffsetX([-10, 10])
+    .onStart(() => { cancelAnimation(y); from.set(y.get()) })
+    .onUpdate(e => { y.set(Math.min(closedY, Math.max(0, from.get() + e.translationY))) })
+    .onEnd((e, success) => {
+      const v = Math.min(closedY, Math.max(0, from.get() + e.translationY))
+      const target = !success ? open : e.velocityY < -400 ? true : e.velocityY > 400 ? false : v < closedY / 2
+      const to = target ? 0 : closedY
+      y.set(reduce ? to : withSpring(to, { ...SETTLE, velocity: e.velocityY }))
+      if (target !== open) scheduleOnRN(onOpenChange, target)
+    })
+  const scrim = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, 1 - y.get() / Math.max(closedY, 1))) }))
+  const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
 
   const daily = scope === 'day'
   const prefix = date.slice(0, 7)
@@ -188,12 +177,13 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
     <View ref={zoneRef} collapsable={false} style={s.zone} pointerEvents="box-none" onLayout={onZoneLayout}>
       {placed ? (
         <>
-          <Animated.View pointerEvents={open ? 'auto' : 'none'} style={[s.scrim, { opacity: y.interpolate({ inputRange: [0, closedY], outputRange: [1, 0], extrapolate: 'clamp' }) }]}>
+          <Reanimated.View pointerEvents={open ? 'auto' : 'none'} style={[s.scrim, scrim]}>
             <Pressable style={s.fill} onPress={() => onOpenChange(false)} accessibilityLabel="Close judges on leave" />
-          </Animated.View>
+          </Reanimated.View>
 
-          <Animated.View style={[s.panel, { height: shownHeight, bottom: lift, transform: [{ translateY: y }] }]}>
-            <View {...pan.responder.panHandlers}>
+          <Reanimated.View style={[s.panel, { height: shownHeight, bottom: lift }, slide]}>
+            <GestureDetector gesture={pan}>
+            <View collapsable={false}>
               <Tappable
                 onPress={() => onOpenChange(!open)}
                 pressedScale={0.99}
@@ -210,6 +200,7 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
                 </View>
               </Tappable>
             </View>
+            </GestureDetector>
 
             <CourtChips courts={courts} value={chips} onChange={setChips} colourOf={colourOf} />
 
@@ -233,7 +224,7 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
             ) : !everOpened ? null : (
               <LeaveByDay month={date} leaves={courtLeaves} archive={archiveLeaves} entries={entries} filtered={chips.length > 0} onPickDate={pick} />
             )}
-          </Animated.View>
+          </Reanimated.View>
         </>
       ) : null}
     </View>

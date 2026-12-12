@@ -50,6 +50,8 @@ export default function HomeScreen({ token }: { token: string }) {
   // The day of month sliding comes back to (31 Jan -> 28 Feb -> 31 Mar), so going back never drifts to another day
   const homeDay = useRef(parseKey(todayKey()).getDate())
   const [picked, setPicked] = useState<string | null>(null)
+  // Set when a date is tapped in the side calendar, so that date's cell in the month grid pops
+  const [flash, setFlash] = useState<{ date: string; id: number } | undefined>(undefined)
   const [sheetDate, setSheetDate] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [pickerBase, setPickerBase] = useState(anchor)
@@ -92,6 +94,7 @@ export default function HomeScreen({ token }: { token: string }) {
   const step = useCallback((d: number) => {
     startTransition(() => {
       setPicked(null)
+      setFlash(undefined)
       setAnchor(a => {
         const next = parseKey(addMonths(a, d).slice(0, 7) + '-01')
         const last = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()
@@ -100,7 +103,7 @@ export default function HomeScreen({ token }: { token: string }) {
       })
     })
   }, [])
-  const goToday = () => { homeDay.current = parseKey(todayKey()).getDate(); setPicked(null); setAnchor(todayKey()) }
+  const goToday = () => { homeDay.current = parseKey(todayKey()).getDate(); setPicked(null); setFlash(undefined); setAnchor(todayKey()) }
 
   const stepSheetDay = (delta: number) => {
     if (!sheetDate) return
@@ -153,6 +156,13 @@ export default function HomeScreen({ token }: { token: string }) {
   const stableRefresh = useCallback(() => getRefresh()(), [getRefresh])
   const selectDate = useCallback((d: string) => { homeDay.current = parseKey(d).getDate(); setPicked(d); setAnchor(d); setSheetDate(d) }, [])
   const swipeUp = useCallback(() => setLeaveOpen(true), [])
+  // The side calendar: show the same date in the main calendar (highlighted, with a pop) without opening the date sheet
+  const pickFromSide = useCallback((d: string) => {
+    homeDay.current = parseKey(d).getDate()
+    setPicked(d)
+    setAnchor(d)
+    setFlash(f => ({ date: d, id: (f?.id ?? 0) + 1 }))
+  }, [])
 
   // The notepad opens once the sheet or search it was started from has finished closing
   const notepadTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -220,9 +230,10 @@ export default function HomeScreen({ token }: { token: string }) {
       base={pickerBase}
       selected={anchor}
       byDate={byDate}
+      holidayByDate={holidayByDate}
       court={court}
       onStep={d => setPickerBase(b => addMonths(b, d))}
-      onPick={setAnchor}
+      onPick={pickFromSide}
     />
   )
 
@@ -311,7 +322,7 @@ export default function HomeScreen({ token }: { token: string }) {
               <Reveal variant="fade" style={s.fill}>
                 <MonthCalendar
                   year={shown.getFullYear()} month={shown.getMonth()} weekStart={settings.weekStart} byDate={byDate} holidayByDate={holidayByDate} noHearing={noHearing} judgeLeaves={judgeLeaves}
-                  selectedCourt={court} selected={picked === shownAnchor ? shownAnchor : undefined} colourOf={colourOf}
+                  selectedCourt={court} selected={picked === shownAnchor ? shownAnchor : undefined} flash={flash} colourOf={colourOf}
                   onSelectDate={selectDate} onChangeMonth={step}
                   onSwipeUp={swipeUp}
                   refreshControl={refreshControl}

@@ -34,7 +34,16 @@
       "display": "standalone"
     },
     "plugins": [
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-logo.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0A1628"
+        }
+      ]
     ],
     "description": "View your court hearings on a month calendar.",
     "extra": {
@@ -42,6 +51,6 @@
         "projectId": "3eedeb09-76f4-4123-b381-d8d98b5efc38"
       }
     },
-    "owner": "internyay"
+    "owner": "internyay1"
   }
 }

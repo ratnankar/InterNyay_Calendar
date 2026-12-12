@@ -1,7 +1,8 @@
+import { tickHaptic } from '../haptics'
 import React, { useEffect, useRef, useState } from 'react'
 import { Animated, GestureResponderEvent, Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native'
 import { useAnimatedValue } from '../hooks'
-import { native, useReduceMotion } from '../motion'
+import { ease, native, useReduceMotion } from '../motion'
 
 interface Props extends Omit<PressableProps, 'style' | 'children'> {
   children: React.ReactNode
@@ -13,7 +14,7 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   selected?: boolean
 }
 
-export default function Tappable({ children, style, containerStyle, pressedScale = 0.97, hoverStyle, selected, onPressIn, onPressOut, ...rest }: Props) {
+export default function Tappable({ children, style, containerStyle, pressedScale = 0.97, hoverStyle, selected, onPress, onPressIn, onPressOut, ...rest }: Props) {
   const scale = useAnimatedValue(1)
   const reduce = useReduceMotion()
   const [hover, setHover] = useState(false)
@@ -24,13 +25,13 @@ export default function Tappable({ children, style, containerStyle, pressedScale
     const turnedOn = selected === true && wasSelected.current === false
     wasSelected.current = selected
     if (!turnedOn || reduce) return
-    pop.setValue(0.9)
-    Animated.spring(pop, { toValue: 1, speed: 22, bounciness: 9, useNativeDriver: native }).start()
+    pop.setValue(0.96)
+    Animated.spring(pop, { toValue: 1, speed: 28, bounciness: 0, useNativeDriver: native }).start()
   }, [selected, reduce, pop])
 
   const spring = (toValue: number) => {
     if (reduce) return
-    Animated.spring(scale, { toValue, speed: 60, bounciness: 0, useNativeDriver: native }).start()
+    Animated.timing(scale, { toValue, duration: 120, easing: ease.exit, useNativeDriver: native }).start()
   }
 
   const hoverProps = hoverStyle ? { onHoverIn: () => setHover(true), onHoverOut: () => setHover(false) } : null
@@ -40,6 +41,8 @@ export default function Tappable({ children, style, containerStyle, pressedScale
       {...rest}
       {...hoverProps}
       style={containerStyle}
+      // A chip that is about to become selected ticks; pressing the already selected one stays quiet
+      onPress={onPress ? (e: GestureResponderEvent) => { if (selected === false) tickHaptic(); onPress(e) } : undefined}
       onPressIn={(e: GestureResponderEvent) => { spring(pressedScale); onPressIn?.(e) }}
       onPressOut={(e: GestureResponderEvent) => { spring(1); onPressOut?.(e) }}
     >
