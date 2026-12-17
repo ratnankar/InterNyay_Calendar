@@ -84,10 +84,10 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
                 <Text style={[s.chipText, { color: readable(colour).ink }]} numberOfLines={1}>{e.court}</Text>
               </View>
             )}
-            {e.courtNo ? <View style={s.courtNo}><Text style={s.courtNoText}>Court No. {e.courtNo}</Text></View> : null}
+            {e.courtNo ? <View style={s.courtNo}><Text style={s.courtNoText} numberOfLines={1}>Court No. {e.courtNo}</Text></View> : null}
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText}>Misc. application</Text></View> : null}
-            {!e.upcoming ? <Text style={s.heard}>Heard</Text> : null}
-            {listNo ? <View style={s.listNo}><Text style={s.listNoText}>List no. {listNo}</Text></View> : null}
+            {listNo ? <View style={s.listNo}><Text style={s.listNoText} numberOfLines={1}>List no. {listNo}</Text></View> : null}
+            {!e.upcoming ? <View style={s.heard}><Text style={s.heardText} numberOfLines={1}>Heard</Text></View> : null}
           </View>
 
           {misc ? (
@@ -176,12 +176,14 @@ const useS = makeStyles(() => StyleSheet.create({
   top: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8, flexWrap: 'wrap' },
   chip: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '60%' },
   chipText: { ...font.caption, fontWeight: '700' },
-  courtNo: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  courtNo: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   courtNoText: { ...font.caption, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
   miscTag: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   miscTagText: { ...font.caption, fontWeight: '700', color: theme.ink },
-  heard: { ...font.micro, color: theme.muted, borderWidth: 1, borderColor: theme.line, borderRadius: 8, paddingHorizontal: 6, paddingVertical: 1 },
-  listNo: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  // Same size as the other tags, pushed to the top right corner of the card
+  heard: { marginLeft: 'auto', flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: theme.line },
+  heardText: { ...font.caption, fontWeight: '700', color: theme.muted },
+  listNo: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   listNoText: { ...font.caption, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
   title: { ...font.title, fontWeight: '700', color: theme.ink },
   caseNo: { ...font.small, color: theme.muted, marginTop: 2 },

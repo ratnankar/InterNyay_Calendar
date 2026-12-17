@@ -28,8 +28,6 @@ function sameJudge(a?: string | null, b?: string | null): boolean {
   const x = words(a)
   const y = words(b)
   if (!x.length || !y.length) return false
-  if (x.join(' ') === y.join(' ')) return true
-
   if (x[x.length - 1] !== y[y.length - 1]) return false
   const [short, long] = x.length <= y.length ? [x, y] : [y, x]
   return short.slice(0, -1).every(w => long.slice(0, -1).some(l => l[0] === w[0]))
@@ -56,9 +54,33 @@ const covers = (l: JudgeLeave, date: string): boolean => date >= l.leaveFrom && 
 
 export const leavesOn = (leaves: JudgeLeave[], date: string): JudgeLeave[] => leaves.filter(l => covers(l, date))
 
-export function leaveForEntry(leaves: JudgeLeave[], e: Pick<HearingEntry, 'date' | 'judgeName' | 'court'>): JudgeLeave | undefined {
+// Plain ordering. localeCompare is far too slow on Android for lists this long
+export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+export const compareNames = (a?: string | null, b?: string | null): number => compare((a || '').toLowerCase(), (b || '').toLowerCase())
+
+type Who = Pick<HearingEntry, 'date' | 'judgeName' | 'court'>
+
+export const matchesLeave = (l: JudgeLeave, e: Who): boolean =>
+  !!e.judgeName && covers(l, e.date) && sameJudge(l.name, e.judgeName) && sameCourt(l.court, e.court)
+
+// There are thousands of leaves and every hearing is looked up, so they are grouped by surname (which must be equal
+// for two names to match) once per list
+const indexes = new WeakMap<JudgeLeave[], Map<string, JudgeLeave[]>>()
+const surname = (name: string): string => { const w = words(name); return w[w.length - 1] || '' }
+
+export function leaveForEntry(leaves: JudgeLeave[], e: Who): JudgeLeave | undefined {
   if (!e.judgeName) return undefined
-  return leaves.find(l => covers(l, e.date) && sameJudge(l.name, e.judgeName) && sameCourt(l.court, e.court))
+  let index = indexes.get(leaves)
+  if (!index) {
+    index = new Map()
+    for (const l of leaves) {
+      const key = surname(l.name)
+      const list = index.get(key)
+      if (list) list.push(l); else index.set(key, [l])
+    }
+    indexes.set(leaves, index)
+  }
+  return index.get(surname(e.judgeName))?.find(l => matchesLeave(l, e))
 }
 
 export const asHearingLeave = (e: HearingEntry, l: JudgeLeave): HearingLeave => ({

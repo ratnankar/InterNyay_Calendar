@@ -131,10 +131,10 @@ export function useFadePager(order: number, onStep: (delta: number) => void, dis
 export const MONTH_SPAN = 1000
 
 // A full-width month slide takes this long, a short finish takes less
-const MONTH_SLIDE = 300
-const MONTH_MIN = 170
+const MONTH_SLIDE = 400
+const MONTH_MIN = 280
 // Starts at the speed of the finger and eases to a stop
-const MONTH_EASE = UIEasing.bezier(0.25, 0.8, 0.25, 1)
+const MONTH_EASE = UIEasing.bezier(0.3, 0.7, 0.2, 1)
 
 // Month sliding, like Google Calendar: the previous, current and next month sit side by side and the whole
 // strip follows the finger. x is the strip's absolute position (month n sits at (n - base) * width), so a
@@ -176,18 +176,23 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
         // Finish from wherever the finger let go; a faster flick finishes faster
         const remaining = Math.max(0, width - Math.abs(dx))
         const fast = Math.min(1, Math.abs(e.velocityX) / 2000)
-        const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / width) * MONTH_SLIDE + 90 - fast * 60)))
+        const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / width) * MONTH_SLIDE + 130 - fast * 70)))
         x.set(withTiming(home.get(), { duration: ms, easing: MONTH_EASE }))
       }
       scheduleOnRN(onStep, dir)
     })
 
+  const opened = useSharedValue(false)
   const upward = Gesture.Pan()
     .enabled(!!onUp)
-    .activeOffsetY(-14)
+    .activeOffsetY(-10)
     .failOffsetX([-14, 14])
-    .onEnd((e, success) => {
-      if (success && onUp && e.translationY <= -distance) scheduleOnRN(onUp)
+    .onBegin(() => { opened.set(false) })
+    .onUpdate(e => {
+      if (onUp && !opened.get() && e.translationY <= -distance / 2) {
+        opened.set(true)
+        scheduleOnRN(onUp)
+      }
     })
 
   useLayoutEffect(() => {

@@ -3,7 +3,7 @@ import { Animated, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
 import { useLatest, useOnChange } from '../hooks'
 import { addMonths, dateKey, dayLabel, inMonth, longDate, MONTHS, parseKey, relativeLabel, todayKey, WEEKDAY_LETTERS } from '../dates'
-import { leaveForEntry, leavesOn } from '../leave'
+import { compare, compareNames, leavesOn, matchesLeave } from '../leave'
 import { animateLayout, useSlideIn } from '../motion'
 import { font, makeStyles, radius, theme } from '../theme'
 import { HearingEntry, JudgeLeave } from '../types'
@@ -24,6 +24,7 @@ interface Props {
 }
 
 const FIRST_ROWS = 20
+const PAGE_ROWS = 60
 const CHIP = 44
 const GAP = 4
 
@@ -84,9 +85,10 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
   // A busy day has dozens of judges. The first rows draw at once and the rest follow a moment later, so
   // changing the date answers immediately instead of waiting for every row to be built
   const [full, setFull] = useState(false)
+  const [pages, setPages] = useState(1)
   const listKey = `${day}|${needle}|${all}`
   const [seenKey, setSeenKey] = useState(listKey)
-  if (seenKey !== listKey) { setSeenKey(listKey); setFull(false) }
+  if (seenKey !== listKey) { setSeenKey(listKey); setFull(false); setPages(1) }
   useEffect(() => {
     if (full) return
     const h = setTimeout(() => setFull(true), 120)
@@ -97,8 +99,8 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
     const matched = (k: string): LeaveItem[] => {
       const list = entriesOn.get(k) || []
       return (leavesByDay.get(k) || [])
-        .map(l => ({ leave: l, cases: list.length ? list.filter(e => leaveForEntry([l], e)) : [] }))
-        .sort((a, b) => b.cases.length - a.cases.length || (a.leave.court || '').localeCompare(b.leave.court || '') || a.leave.name.localeCompare(b.leave.name))
+        .map(l => ({ leave: l, cases: list.length ? list.filter(e => matchesLeave(l, e)) : [] }))
+        .sort((a, b) => b.cases.length - a.cases.length || compareNames(a.leave.court, b.leave.court) || compareNames(a.leave.name, b.leave.name))
     }
     return keys.filter(k => (day ? k === day : true)).map(k => ({ key: k, items: matched(k) })).filter(sec => sec.items.length > 0)
   }, [keys, leavesByDay, entriesOn, day])
@@ -134,13 +136,14 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
   const archiveCutoff = todayKey()
   const groups = useMemo(() => {
     const out = new Map<string, JudgeLeave[]>()
+    if (mode !== 'archive') return []
     archive
       .filter(l => (l.leaveTo || l.leaveFrom) < archiveCutoff)
       .filter(l => !needle || [l.name, l.court, l.district, l.reason].some(v => (v || '').toLowerCase().includes(needle)))
-      .sort((a, b) => b.leaveFrom.localeCompare(a.leaveFrom) || a.name.localeCompare(b.name))
-      .forEach(l => { const k = l.leaveFrom.slice(0, 7); out.set(k, [...(out.get(k) || []), l]) })
+      .sort((a, b) => compare(b.leaveFrom, a.leaveFrom) || compareNames(a.name, b.name))
+      .forEach(l => { const k = l.leaveFrom.slice(0, 7); const list = out.get(k); if (list) list.push(l); else out.set(k, [l]) })
     return [...out.entries()]
-  }, [archive, archiveCutoff, needle])
+  }, [archive, archiveCutoff, needle, mode])
   const archiveTotal = groups.reduce((n, [, list]) => n + list.length, 0)
 
   const shown = day ? (leavesByDay.get(day) || []).length : 0
@@ -269,7 +272,8 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
     )
   }
 
-  let budget = FIRST_ROWS
+  let budget = full ? PAGE_ROWS * pages : FIRST_ROWS
+  const hidden = sections.reduce((n, sec) => n + sec.items.length, 0) - budget
   return (
     <Reveal key="days" variant="fade" style={s.fill}>
       {header}
@@ -309,7 +313,7 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
         ) : null}
         {sections.map(sec => {
           const rel = relativeLabel(sec.key)
-          const part = full ? sec.items : sec.items.slice(0, Math.max(0, budget))
+          const part = sec.items.slice(0, Math.max(0, budget))
           budget -= part.length
           if (!part.length) return null
           return (
@@ -324,6 +328,11 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
             </View>
           )
         })}
+        {full && hidden > 0 ? (
+          <Tappable onPress={() => setPages(p => p + 1)} accessibilityRole="button" style={[s.allDays, { alignSelf: 'center' }]}>
+            <Text style={s.allText}>{`Show more (${hidden})`}</Text>
+          </Tappable>
+        ) : null}
       </ScrollView>
       </Animated.View>
     </Reveal>

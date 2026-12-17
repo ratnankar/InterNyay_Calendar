@@ -4,6 +4,9 @@
     "slug": "internyay-calendar",
     "version": "1.0.0",
     "orientation": "default",
+    "experiments": {
+      "reactCompiler": true
+    },
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -51,6 +54,6 @@
         "projectId": "3eedeb09-76f4-4123-b381-d8d98b5efc38"
       }
     },
-    "owner": "internyay1"
+    "owner": "internyay"
   }
 }

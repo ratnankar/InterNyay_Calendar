@@ -1,4 +1,5 @@
-import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { compareNames } from '../leave'
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLatest, useOnChange } from '../hooks'
@@ -70,7 +71,7 @@ export default function HomeScreen({ token }: { token: string }) {
 
   useEffect(() => { loadMe() }, [loadMe])
 
-  const sortedCourts = useMemo(() => [...courts].sort((a, b) => a.localeCompare(b)), [courts])
+  const sortedCourts = useMemo(() => [...courts].sort((a, b) => compareNames(a, b)), [courts])
   // The judges on leave panels offer every court, the preferred ones first (the panel opens on the first preferred court)
   const leaveCourts = useMemo(() => {
     if (preferredCourts.length === 0) return sortedCourts
@@ -90,9 +91,8 @@ export default function HomeScreen({ token }: { token: string }) {
     if (courts.length > 0 && court.some(c => c && !courts.includes(c))) setCourt(court.filter(c => courts.includes(c)))
   }, [courts, court, setCourt])
 
-  // A transition keeps touches and the slide responsive while the new month is drawn
+  // Urgent on purpose: the slide already runs on the UI thread, so holding the render back only adds delay
   const step = useCallback((d: number) => {
-    startTransition(() => {
       setPicked(null)
       setFlash(undefined)
       setAnchor(a => {
@@ -101,7 +101,6 @@ export default function HomeScreen({ token }: { token: string }) {
         next.setDate(Math.min(homeDay.current, last))
         return dateKey(next)
       })
-    })
   }, [])
   const goToday = () => { homeDay.current = parseKey(todayKey()).getDate(); setPicked(null); setFlash(undefined); setAnchor(todayKey()) }
 
@@ -202,9 +201,9 @@ export default function HomeScreen({ token }: { token: string }) {
   }, [getOnKey])
 
   const a = parseKey(anchor)
-  // The month chips, title and arrows follow `anchor` at once; the heavy calendar grid catches up right after,
-  // so tapping a month never waits for 42 cells to be redrawn before it responds
-  const shownAnchor = useDeferredValue(anchor)
+  const shownAnchor = anchor
+  // The leave panel is mostly off screen, so its lists catch up after the calendar has been drawn
+  const leaveDate = useDeferredValue(anchor)
   const shown = parseKey(shownAnchor)
   const isNowYear = a.getFullYear() === new Date().getFullYear()
 
@@ -333,7 +332,7 @@ export default function HomeScreen({ token }: { token: string }) {
               <>
                 <View style={s.handleSpace} />
                 <LeaveSlider
-                  open={leaveOpen} onOpenChange={setLeaveOpen} date={anchor}
+                  open={leaveOpen} onOpenChange={setLeaveOpen} date={leaveDate}
                   leaves={judgeLeaves} entries={entries} courts={leaveCourts} defaultCourt={preferredCourts[0]}
                   selectedCourt={court} colourOf={colourOf}
                 />

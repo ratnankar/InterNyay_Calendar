@@ -1,3 +1,4 @@
+import { compare, compareNames } from './leave'
 import { CaseItem, CaseParty, ChequeDetails, HearingEntry, HearingRow, HistoryItem, MiscApplication, MiscDocItem, MiscDocument } from './types'
 import { fullDate, todayKey } from './dates'
 
@@ -246,7 +247,7 @@ export function buildEntries(cases: CaseItem[], rows: HearingRow[], today: strin
     if (past) past.push(item)
     else history.set(r.caseId, [item])
   }
-  for (const e of out) e.caseHistory = (history.get(e.caseId) || []).sort((x, y) => y.date.localeCompare(x.date))
+  for (const e of out) e.caseHistory = (history.get(e.caseId) || []).sort((x, y) => compare(y.date, x.date))
 
   for (const c of cases) {
     if (!c.nextHearing || isClosed(c.status)) continue
@@ -264,7 +265,7 @@ export function buildEntries(cases: CaseItem[], rows: HearingRow[], today: strin
     for (const h of a.hearings || []) if (h?.date) notes.set(h.date, (h.note || '').trim())
     if (a.hearingDate && !notes.has(a.hearingDate)) notes.set(a.hearingDate, '')
 
-    const applied = [...notes.entries()].map(([date, note]) => ({ date, note })).sort((x, y) => y.date.localeCompare(x.date))
+    const applied = [...notes.entries()].map(([date, note]) => ({ date, note })).sort((x, y) => compare(y.date, x.date))
     const docs = docLines(a)
 
     notes.forEach((note, date) => {
@@ -316,8 +317,8 @@ export function buildEntries(cases: CaseItem[], rows: HearingRow[], today: strin
   for (const e of out) e.lastHearingDate = lastHeard.get(e.caseId) || ''
 
   return out.sort((a, b) =>
-    a.date.localeCompare(b.date) || a.court.localeCompare(b.court) || (a.kind === b.kind ? 0 : a.kind === 'hearing' ? -1 : 1)
-    || a.caseTitle.localeCompare(b.caseTitle) || a.applicationType.localeCompare(b.applicationType))
+    compare(a.date, b.date) || compareNames(a.court, b.court) || (a.kind === b.kind ? 0 : a.kind === 'hearing' ? -1 : 1)
+    || compareNames(a.caseTitle, b.caseTitle) || compareNames(a.applicationType, b.applicationType))
 }
 
 export function groupByDate(entries: HearingEntry[]): Map<string, HearingEntry[]> {
@@ -333,7 +334,7 @@ export function groupByDate(entries: HearingEntry[]): Map<string, HearingEntry[]
 export function courtsOf(entries: HearingEntry[]): string[] {
   const n = new Map<string, number>()
   for (const e of entries) n.set(e.court, (n.get(e.court) || 0) + 1)
-  return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([c]) => c)
+  return [...n.entries()].sort((a, b) => b[1] - a[1] || compareNames(a[0], b[0])).map(([c]) => c)
 }
 
 export function countLabel(list: Pick<HearingEntry, 'kind'>[]): string {

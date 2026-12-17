@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Animated, Easing, Pressable, RefreshControlProps, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
 import { dateKey, MONTHS, monthOffset, todayKey, weekdayNames } from '../dates'
@@ -80,7 +80,6 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
       accessibilityRole="button"
       accessibilityLabel={`${day} ${monthName}, ${chips.length === 0 ? 'no items' : `${chips.length} item${chips.length === 1 ? '' : 's'}`}${chips.some(c => c.misc) ? ', includes a miscellaneous application' : ''}${chips.some(c => c.leave) ? ', a judge is on leave' : ''}`}
       style={s.cell}
-      unstable_pressDelay={120}
     >
       {(state) => (
       <Animated.View style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
@@ -203,7 +202,9 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
   const rowHeight = Math.max(MIN_ROW, viewport ? viewport / rows : MIN_ROW)
 
   const scrolls = viewport > 0 && rowHeight * rows > viewport + 1
-  const pager = useMonthSlider(year * 12 + month, width, onChangeMonth, scrolls ? undefined : onSwipeUp)
+  // The slide runs on the UI thread; the month change itself is a low-priority render so it never stalls the animation
+  const stepMonth = useCallback((d: number) => { startTransition(() => onChangeMonth(d)) }, [onChangeMonth])
+  const pager = useMonthSlider(year * 12 + month, width, stepMonth, scrolls ? undefined : onSwipeUp)
 
   const names = weekdayNames().map(n => n.slice(0, 3))
   const shared = { width, viewport, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate }
@@ -214,6 +215,9 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
     const m = date.getMonth()
     return { y, m, n: y * 12 + m, rows: Math.ceil((monthOffset(y, m) + new Date(y, m + 1, 0).getDate()) / 7) }
   })
+  // Only the month being looked at is drawn at once. Its neighbours, needed for the next swipe, follow in a
+  // background render, so changing month never waits for months that are off screen
+  const settled = useDeferredValue(year * 12 + month)
   const trackHeightValue = Math.max(...months.map(c => Math.max(MIN_ROW, viewport ? viewport / c.rows : MIN_ROW) * c.rows))
 
   const trackHeight = trackHeightValue
@@ -256,7 +260,7 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
           >
             {months.map(c => (
               <View key={c.n} style={[s.slot, { width, left: pager.place(c.n) }]}>
-                <MonthGrid year={c.y} month={c.m} {...shared} />
+                {c.n === year * 12 + month || Math.abs(c.n - settled) <= 1 ? <MonthGrid year={c.y} month={c.m} {...shared} /> : null}
               </View>
             ))}
           </Reanimated.View>

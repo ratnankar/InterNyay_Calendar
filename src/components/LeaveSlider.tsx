@@ -1,4 +1,4 @@
-import { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useDeferredValue, ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Keyboard, LayoutChangeEvent, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Reanimated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated'
@@ -7,7 +7,7 @@ import { Text } from '../ui'
 import { useLatest, useOnChange } from '../hooks'
 import { longDate, MONTHS, parseKey } from '../dates'
 import { noCourtSelected } from '../hearings'
-import { leaveForEntry, leavesOn, sameCourt } from '../leave'
+import { compare, compareNames, leavesOn, matchesLeave, sameCourt } from '../leave'
 import { useReduceMotion } from '../motion'
 import { font, liftShadow, makeStyles, radius, theme } from '../theme'
 import { HearingEntry, JudgeLeave } from '../types'
@@ -46,7 +46,7 @@ interface Props {
   colourOf: (court: string) => string
 }
 
-export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bottomInset = 0, leaves, entries: entriesProp, courts, defaultCourt, selectedCourt, colourOf }: Props) {
+function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bottomInset = 0, leaves, entries: entriesProp, courts, defaultCourt, selectedCourt, colourOf }: Props) {
   const s = useS()
   // The month panel keeps its own date: picking a day or month here must not move the main hearing calendar.
   // It follows the calendar when the calendar itself moves.
@@ -73,6 +73,8 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
   // The day list is only built once the panel has been opened, so app start and reload stay light
   const [everOpened, setEverOpened] = useState(open)
   if (open && !everOpened) setEverOpened(true)
+  // And never in the same render that starts the panel moving
+  const listReady = useDeferredValue(everOpened)
   if (!open && query) setQuery('')
 
   const panelHeight = panelHeightOf(zoneHeight)
@@ -146,10 +148,10 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
   const stamp = daily ? date : prefix
   const monthLeaves = useMemo(
     () => (daily
-      ? leavesOn(leaves, stamp).sort((a, b) => (a.court || '').localeCompare(b.court || '') || a.name.localeCompare(b.name))
+      ? leavesOn(leaves, stamp).sort((a, b) => compareNames(a.court, b.court) || compareNames(a.name, b.name))
       : leaves
         .filter(l => l.leaveFrom <= `${prefix}-31` && (l.leaveTo || l.leaveFrom) >= `${prefix}-01`)
-        .sort((a, b) => a.leaveFrom.localeCompare(b.leaveFrom) || a.name.localeCompare(b.name))),
+        .sort((a, b) => compare(a.leaveFrom, b.leaveFrom) || compareNames(a.name, b.name))),
     [leaves, prefix, stamp, daily],
   )
 
@@ -167,7 +169,7 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
     if (!daily) return []
     return courtLeaves
       .filter(l => !needle || [l.name, l.court, l.district, l.reason].some(v => (v || '').toLowerCase().includes(needle)))
-      .map(l => ({ leave: l, cases: entries.filter(e => leaveForEntry([l], e)) }))
+      .map(l => ({ leave: l, cases: entries.filter(e => matchesLeave(l, e)) }))
       .sort((a, b) => b.cases.length - a.cases.length)
   }, [courtLeaves, entries, daily, needle])
 
@@ -221,7 +223,7 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
                   <LeaveRows items={rows} />
                 </ScrollView>
               </>
-            ) : !everOpened ? null : (
+            ) : !listReady ? null : (
               <LeaveByDay month={date} leaves={courtLeaves} archive={archiveLeaves} entries={entries} filtered={chips.length > 0} onPickDate={pick} />
             )}
           </Reanimated.View>
@@ -230,6 +232,8 @@ export default function LeaveSlider({ open, onOpenChange, date: dateProp, scope 
     </View>
   )
 }
+
+export default React.memo(LeaveSlider)
 
 const useS = makeStyles(() => StyleSheet.create({
   zone: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, overflow: 'hidden' },

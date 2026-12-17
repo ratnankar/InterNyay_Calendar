@@ -1,3 +1,4 @@
+import { compare } from '../leave'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { FlatList, Modal, Platform, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
@@ -59,8 +60,8 @@ export default function SearchScreen({ visible, token, entries, judgeLeaves, col
     const today = todayKey()
     const hit = indexOf(entries).filter(r => terms.every(t => r.h.includes(t))).map(r => r.e)
 
-    const upcoming = hit.filter(e => e.date >= today).sort((a, b) => a.date.localeCompare(b.date))
-    const past = hit.filter(e => e.date < today).sort((a, b) => b.date.localeCompare(a.date))
+    const upcoming = hit.filter(e => e.date >= today).sort((a, b) => compare(a.date, b.date))
+    const past = hit.filter(e => e.date < today).sort((a, b) => compare(b.date, a.date))
     return [...upcoming, ...past].slice(0, 120)
   }, [query, entries])
 
