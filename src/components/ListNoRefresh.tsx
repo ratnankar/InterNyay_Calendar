@@ -150,7 +150,7 @@ export default function ListNoRefresh({ caseId, date, hasNumber }: Props) {
 }
 
 const useS = makeStyles(() => StyleSheet.create({
-  round: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  round: { width: 20, height: 20, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   labelled: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 3, borderWidth: 1, borderColor: theme.brand },
   labelText: { ...font.caption, fontWeight: '700', color: theme.brand },
   backdrop: { flex: 1, backgroundColor: theme.scrim, alignItems: 'center', justifyContent: 'center', padding: 24 },

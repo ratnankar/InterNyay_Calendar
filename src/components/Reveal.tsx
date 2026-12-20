@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { Animated, StyleProp, ViewStyle } from 'react-native'
 import { useAnimatedValue } from '../hooks'
-import { duration, ease, native, useReduceMotion } from '../motion'
+import { duration, ease, native, slow, useReduceMotion } from '../motion'
 
 interface Props {
   children: React.ReactNode
@@ -25,7 +25,7 @@ export default function Reveal({ children, variant = 'rise', delay = 0, skip = f
     const run = Animated.timing(progress, {
       toValue: 1,
       delay: wait,
-      duration: first.current.variant === 'pop' ? 250 : duration.base,
+      duration: first.current.variant === 'pop' ? slow(250) : duration.base,
       easing: ease.standard,
       useNativeDriver: native,
     })

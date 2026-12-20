@@ -32,12 +32,12 @@ export default function HistoryPanel({ items, next, showNext = true, current, de
             <Chevron open={open} name="chevronRight" openDeg={90} size={18} color={theme.muted} />
             <Text style={s.toggleText}>Hearing History{items.length > 0 ? ` (${items.length})` : ''}</Text>
           </Tappable>
-          <RefreshButton label="Refresh hearing history" size={32} caseId={caseId} misc={misc} />
+          <RefreshButton label="Refresh hearing history" size={26} caseId={caseId} misc={misc} />
         </View>
         {showNext ? (
           <View style={s.next}>
-            <Text style={s.nextLabel}>Next Hearing</Text>
-            <Text style={s.nextDate}>{next ? fullDate(next) : '—'}</Text>
+            <Text style={s.nextLabel} numberOfLines={1}>Next Hearing</Text>
+            <Text style={s.nextDate} numberOfLines={1}>{next ? fullDate(next) : '—'}</Text>
           </View>
         ) : null}
       </View>
@@ -64,11 +64,11 @@ export default function HistoryPanel({ items, next, showNext = true, current, de
 
 const useS = makeStyles(() => StyleSheet.create({
   wrap: { marginTop: 10 },
-  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 },
-  title: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 'auto' },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', columnGap: 8 },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 0, flexShrink: 0 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6 },
   toggleText: { ...font.small, fontWeight: '700', color: theme.muted },
-  next: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+  next: { flexDirection: 'row', alignItems: 'baseline', gap: 6, flexShrink: 1, minWidth: 0 },
   nextLabel: { ...font.caption, color: theme.muted },
   nextDate: { ...font.small, fontWeight: '700', color: theme.ink },
   list: { marginTop: 4, gap: 8, paddingLeft: 20 },

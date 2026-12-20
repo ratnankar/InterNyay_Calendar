@@ -6,7 +6,7 @@ import { initialWindowMetrics, SafeAreaProvider, SafeAreaView } from 'react-nati
 import { scheduleOnRN } from 'react-native-worklets'
 import { snapHaptic } from '../haptics'
 import { useLatest, useOnChange } from '../hooks'
-import { useReduceMotion } from '../motion'
+import { slow, SPRING_MS, useReduceMotion } from '../motion'
 import { liftShadow, theme, makeStyles } from '../theme'
 
 interface Props {
@@ -16,8 +16,8 @@ interface Props {
   children: React.ReactNode
 }
 
-const OPEN_MS = 450
-const CLOSE_MS = 320
+const OPEN_MS = slow(450)
+const CLOSE_MS = slow(320)
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1)
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 const SHADOW_GAP = 16
@@ -92,7 +92,7 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
       }
       t.set(reduce
         ? withTiming(to, { duration: 0 }, settled)
-        : withSpring(to, { duration: 560, dampingRatio: 1, velocity: e.velocityX / panel, overshootClamping: true }, settled))
+        : withSpring(to, { duration: SPRING_MS, dampingRatio: 1, velocity: e.velocityX / panel, overshootClamping: true }, settled))
     }), [t, from, panel, reduce, done])
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: t.get() }))

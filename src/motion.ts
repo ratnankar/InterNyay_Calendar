@@ -8,7 +8,12 @@ import { useAnimatedValue } from './hooks'
 
 export const native = Platform.OS !== 'web'
 
-export const duration = { fast: 260, base: 480, slow: 760 }
+// One knob for the whole app: 1 = original speed, higher = slower.
+export const SLOW = 1.6
+export const slow = (ms: number) => Math.round(ms * SLOW)
+
+export const duration = { fast: slow(260), base: slow(480), slow: slow(760) }
+export const SPRING_MS = slow(560)
 
 export const ease = {
   standard: Easing.bezier(0.2, 0, 0, 1),
@@ -97,8 +102,8 @@ export function useFadePager(order: number, onStep: (delta: number) => void, dis
       scheduleOnRN(tickHaptic)
       if (reduce) { scheduleOnRN(onStep, dir); return }
       swiped.set(true)
-      fade.set(withTiming(0, { duration: 180 }))
-      x.set(withTiming(-dir * reach, { duration: 180, easing: UI_OUT }, finished => {
+      fade.set(withTiming(0, { duration: slow(180) }))
+      x.set(withTiming(-dir * reach, { duration: slow(180), easing: UI_OUT }, finished => {
         if (finished) scheduleOnRN(onStep, dir)
       }))
     }), [reduce, x, fade, swiped, distance, reach, onStep])
@@ -123,8 +128,9 @@ export function useFadePager(order: number, onStep: (delta: number) => void, dis
 export const MONTH_SPAN = 1000
 
 const MONTH_SLIDE = 820
-const MONTH_MIN = 600
 const MONTH_EASE = UIEasing.bezier(0.3, 0.7, 0.2, 1)
+// Starts gently (no jump in speed when the finger lifts), then settles slowly.
+const MONTH_RELEASE = UIEasing.bezier(0.4, 0.2, 0.2, 1)
 
 export function useMonthSlider(order: number, width: number, onStep: (delta: number) => void, onUp?: () => void, distance = 48) {
   const reduce = useReduceMotion()
@@ -135,6 +141,7 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
   const home = useSharedValue(rest)
   const swiped = useSharedValue(false)
   const pending = useSharedValue(0)
+  const grab = useSharedValue(0)
   const lastBase = useRef(base)
   const last = useRef(order)
   const lastWidth = useRef(width)
@@ -144,16 +151,17 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
     .failOffsetY([-12, 12])
     .onStart(() => {
       cancelAnimation(x)
+      grab.set(x.get() - home.get())
       if (pending.get() !== 0) { const d = pending.get(); pending.set(0); scheduleOnRN(onStep, d) }
     })
     .onUpdate(e => {
-      if (!reduce && width > 0) x.set(home.get() + Math.max(-width, Math.min(width, e.translationX)))
+      if (!reduce && width > 0) x.set(home.get() + Math.max(-width, Math.min(width, grab.get() + e.translationX)))
     })
     .onEnd((e, success) => {
       const dx = e.translationX
       const commit = success && (Math.abs(dx) >= distance || (Math.abs(e.velocityX) > 350 && Math.abs(dx) > 16))
       if (!commit) {
-        x.set(withTiming(home.get(), { duration: duration.fast, easing: UI_OUT }))
+        x.set(withTiming(home.get(), { duration: 380, easing: MONTH_RELEASE }))
         return
       }
       const dir = dx < 0 ? 1 : -1
@@ -162,17 +170,16 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
         home.set(home.get() - dir * width)
         swiped.set(true)
         const remaining = Math.max(0, width - Math.abs(dx))
-        const fast = Math.min(1, Math.abs(e.velocityX) / 2000)
-        const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / width) * MONTH_SLIDE + 220 - fast * 60)))
+        const ms = Math.round(500 + (remaining / width) * 500)
         pending.set(pending.get() + dir)
-        x.set(withTiming(home.get(), { duration: ms, easing: MONTH_EASE }, () => {
+        x.set(withTiming(home.get(), { duration: ms, easing: MONTH_RELEASE }, () => {
           const d = pending.get()
           if (d !== 0) { pending.set(0); scheduleOnRN(onStep, d) }
         }))
         return
       }
       scheduleOnRN(onStep, dir)
-    }), [x, home, swiped, pending, reduce, width, distance, onStep])
+    }), [x, home, swiped, pending, grab, reduce, width, distance, onStep])
 
   const opened = useSharedValue(false)
   const upward = useMemo(() => Gesture.Pan()

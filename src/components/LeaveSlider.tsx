@@ -8,7 +8,7 @@ import { useLatest, useOnChange } from '../hooks'
 import { longDate, MONTHS, parseKey } from '../dates'
 import { noCourtSelected } from '../hearings'
 import { compare, compareNames, leavesOn, matchesLeave, sameCourt } from '../leave'
-import { useReduceMotion } from '../motion'
+import { SPRING_MS, useReduceMotion } from '../motion'
 import { font, liftShadow, makeStyles, radius, theme } from '../theme'
 import { HearingEntry, JudgeLeave } from '../types'
 import Icon from './Icon'
@@ -26,7 +26,7 @@ const singleCourt = (selected: string[]) => {
   return courts.length === 1 ? courts : []
 }
 
-const SETTLE = { duration: 560, dampingRatio: 1, overshootClamping: true }
+const SETTLE = { duration: SPRING_MS, dampingRatio: 1, overshootClamping: true }
 
 const panelHeightOf = (zone: number) => Math.max(MIN_PANEL, Math.min(MAX_PANEL, Math.round(zone * 0.8)))
 

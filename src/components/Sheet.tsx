@@ -7,7 +7,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useLatest, useOnChange } from '../hooks'
 import { useLayout } from '../layout'
-import { duration, useReduceMotion } from '../motion'
+import { duration, SPRING_MS, useReduceMotion } from '../motion'
 import Reveal from './Reveal'
 import { SheetDrag, SheetDragContext } from './sheetDrag'
 import { liftShadow, theme, makeStyles } from '../theme'
@@ -64,7 +64,7 @@ export default function Sheet({ visible, onClose, children, background }: Props)
         if (!allowed.get()) return
         const dy = from.get() + e.translationY
         const close = success && (dy > CLOSE_DISTANCE || (e.velocityY > CLOSE_VELOCITY && dy > 20))
-        const spring = { duration: 560, dampingRatio: 1, velocity: e.velocityY, overshootClamping: true }
+        const spring = { duration: SPRING_MS, dampingRatio: 1, velocity: e.velocityY, overshootClamping: true }
         if (close) scheduleOnRN(commit)
         const settled = (finished?: boolean) => {
           'worklet'

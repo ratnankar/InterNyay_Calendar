@@ -87,7 +87,7 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText} numberOfLines={1}>Misc. application</Text></View> : null}
             {listNo ? (
               <View style={s.listNo}>
-                <Text style={s.listNoText}>List no. {listNo}</Text>
+                <Text style={s.listNoText} numberOfLines={1}>List no. {listNo}</Text>
                 {canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> : null}
               </View>
             ) : canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber={false} /> : null}
@@ -147,7 +147,7 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
             {badges.length ? <View style={s.badges}>{badges.map(t => <View key={t} style={s.badge}><Text style={s.badgeText}>{t}</Text></View>)}</View> : null}
             <DetailTable
               fields={misc ? applicationFields(e) : hearingFields(e, { judge, vcLink, listNo }).filter(([label]) => label !== 'VC Link')}
-              lead={canLook && !misc && listNo ? { 'Cause List No': <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> } : undefined}
+              trail={canLook && !misc && listNo ? { 'Cause List No': <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> } : undefined}
             />
             {misc ? null : <DetailTable title={CHEQUE_TITLE} fields={chequeFields(e)} />}
             <HistoryPanel
@@ -191,7 +191,7 @@ const useS = makeStyles(() => StyleSheet.create({
   miscTagText: { ...font.caption, fontWeight: '700', color: theme.ink },
   heard: { marginLeft: 'auto', flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: theme.line },
   heardText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.muted },
-  listNo: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  listNo: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   listNoText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.ink },
   title: { ...font.title, fontWeight: '700', color: theme.ink },
   caseNo: { ...font.small, color: theme.muted, marginTop: 2 },
