@@ -73,7 +73,7 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
   const toggle = useCallback(() => setMore(v => !v), [])
 
   return (
-    <View style={[s.card, highlighted && { borderColor: colour }]}>
+    <View style={s.card}>
       <View style={[s.bar, { backgroundColor: colour }]} />
       <View style={s.body}>
         <Tappable onPress={toggle} pressedScale={0.99} accessible={false}>
@@ -83,11 +83,11 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
                 <Text style={[s.chipText, { color: readable(colour).ink }]} numberOfLines={1}>{e.court}</Text>
               </View>
             )}
-            {e.courtNo ? <View style={s.courtNo}><View style={s.noSlack}><Text style={s.courtNoText} numberOfLines={1} ellipsizeMode="clip">{`Court No. ${e.courtNo}`}</Text></View></View> : null}
+            {e.courtNo ? <View style={s.courtNo}><View style={s.noSlack}><Text style={s.courtNoText} numberOfLines={1} ellipsizeMode="clip">{`Court\u00A0No.\u00A0${e.courtNo}`}</Text></View></View> : null}
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText} numberOfLines={1}>Misc. application</Text></View> : null}
             {listNo ? (
               <View style={s.listNo}>
-                <View style={s.noSlack}><Text style={s.listNoText} numberOfLines={1} ellipsizeMode="clip">{`List no. ${listNo}`}</Text></View>
+                <View style={s.noSlack}><Text key={String(listNo)} style={s.listNoText} numberOfLines={1} ellipsizeMode="clip">{`List\u00A0no.\u00A0${listNo}`}</Text></View>
                 {canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> : null}
               </View>
             ) : canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber={false} /> : null}
@@ -188,7 +188,7 @@ const useS = makeStyles(() => StyleSheet.create({
   chip: { flexShrink: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '45%' },
   chipText: { ...font.caption, fontWeight: '700' },
   courtNo: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
-  courtNoText: { flexShrink: 0, ...font.caption, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
+  courtNoText: { flexShrink: 0, ...font.caption, letterSpacing: 0, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
   miscTag: { flexShrink: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   miscTagText: { ...font.caption, fontWeight: '700', color: theme.ink },
   heard: { marginLeft: 'auto', flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: theme.line },
@@ -196,8 +196,8 @@ const useS = makeStyles(() => StyleSheet.create({
   listNo: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0, flexGrow: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   // Android can lay text out a hair narrower than it measured it, which wraps or cuts the last
   // character. The wrapper adds 2px of room and the text stretches into it; it stays on one line.
-  noSlack: { flexShrink: 0, paddingRight: 2 },
-  listNoText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.ink },
+  noSlack: { flexShrink: 0, paddingRight: 4 },
+  listNoText: { flexShrink: 0, ...font.caption, letterSpacing: 0, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
   title: { ...font.title, fontWeight: '700', color: theme.ink },
   caseNo: { ...font.small, color: theme.muted, marginTop: 2 },
   leave: { backgroundColor: theme.dangerSoft, borderRadius: 8, padding: 8, marginTop: 8 },
