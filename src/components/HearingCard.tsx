@@ -83,11 +83,11 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
                 <Text style={[s.chipText, { color: readable(colour).ink }]} numberOfLines={1}>{e.court}</Text>
               </View>
             )}
-            {e.courtNo ? <View style={s.courtNo}><Text style={s.courtNoText} numberOfLines={1}>Court No. {e.courtNo}</Text></View> : null}
+            {e.courtNo ? <View style={s.courtNo}><View style={s.noSlack}><Text style={s.courtNoText} numberOfLines={1} ellipsizeMode="clip">{`Court No. ${e.courtNo}`}</Text></View></View> : null}
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText} numberOfLines={1}>Misc. application</Text></View> : null}
             {listNo ? (
               <View style={s.listNo}>
-                <Text style={s.listNoText}>{`List no. ${listNo}`}</Text>
+                <View style={s.noSlack}><Text style={s.listNoText} numberOfLines={1} ellipsizeMode="clip">{`List no. ${listNo}`}</Text></View>
                 {canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> : null}
               </View>
             ) : canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber={false} /> : null}
@@ -194,6 +194,9 @@ const useS = makeStyles(() => StyleSheet.create({
   heard: { marginLeft: 'auto', flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: theme.line },
   heardText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.muted },
   listNo: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0, flexGrow: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  // Android can lay text out a hair narrower than it measured it, which wraps or cuts the last
+  // character. The wrapper adds 2px of room and the text stretches into it; it stays on one line.
+  noSlack: { flexShrink: 0, paddingRight: 2 },
   listNoText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.ink },
   title: { ...font.title, fontWeight: '700', color: theme.ink },
   caseNo: { ...font.small, color: theme.muted, marginTop: 2 },

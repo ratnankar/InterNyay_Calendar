@@ -2,12 +2,12 @@ import { snapHaptic } from '../haptics'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { Gesture, GestureHandlerRootView } from 'react-native-gesture-handler'
-import Animated, { cancelAnimation, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { useLatest, useOnChange } from '../hooks'
 import { useLayout } from '../layout'
-import { duration, SPRING_MS, useReduceMotion } from '../motion'
+import { duration, slow, SPRING_MS, useReduceMotion } from '../motion'
 import Reveal from './Reveal'
 import { SheetDrag, SheetDragContext } from './sheetDrag'
 import { liftShadow, theme, makeStyles } from '../theme'
@@ -22,11 +22,17 @@ interface Props {
 const CLOSE_DISTANCE = 110
 const CLOSE_VELOCITY = 500
 
+const SLIDE_IN = Easing.bezier(0.25, 0.1, 0.25, 1)
+const SLIDE_OUT = Easing.bezier(0.4, 0, 0.6, 1)
+
 export default function Sheet({ visible, onClose, children, background }: Props) {
   const s = useS()
   const { dialog, height } = useLayout()
   const reduce = useReduceMotion()
-  const y = useSharedValue(0)
+  // On Android the phone's built-in modal slide is fixed and quick, so the sheet slides itself.
+  const custom = !dialog && Platform.OS !== 'ios'
+  const [shown, setShown] = useState(visible)
+  const y = useSharedValue(custom && !visible ? height : 0)
   const from = useSharedValue(0)
   const allowed = useSharedValue(true)
   const [dragClosed, setDragClosed] = useState(false)
@@ -35,10 +41,20 @@ export default function Sheet({ visible, onClose, children, background }: Props)
 
   const enabled = dialog || Platform.OS !== 'ios'
 
-  useOnChange(visible, shown => { if (shown) setDragClosed(false) })
+  useOnChange(visible, v => { if (v) { setDragClosed(false); setShown(true) } })
   useEffect(() => {
-    if (visible) y.set(0)
-  }, [visible, y])
+    if (!custom) { if (visible) y.set(0); return }
+    if (visible) {
+      cancelAnimation(y)
+      y.set(reduce ? 0 : withTiming(0, { duration: slow(520), easing: SLIDE_IN }))
+      return
+    }
+    // Closing: a drag-close has already carried the sheet off screen; otherwise slide it down.
+    if (y.get() >= height - 1 || reduce) { setShown(false); y.set(height); return }
+    y.set(withTiming(height, { duration: slow(340), easing: SLIDE_OUT }, finished => {
+      if (finished) scheduleOnRN(setShown, false)
+    }))
+  }, [visible, custom, height, reduce, y])
 
   const closed = useCallback(() => {
     getClose()()
@@ -104,8 +120,8 @@ export default function Sheet({ visible, onClose, children, background }: Props)
 
   return (
     <Modal
-      visible={visible}
-      animationType={dragClosed ? 'none' : 'slide'}
+      visible={custom ? shown : visible}
+      animationType={custom || dragClosed ? 'none' : 'slide'}
       onRequestClose={onClose}
       presentationStyle="pageSheet"
       transparent={overlay}
