@@ -25,18 +25,14 @@ interface PrefsState {
 
 const Ctx = createContext<(SettingsState & PrefsState) | null>(null)
 
-// Phones that used the app before preferences were kept per account still have them in the old places
 async function legacyPrefs(): Promise<Prefs> {
   const [settings, colours, courtFilter] = await Promise.all([loadSettings(), loadColours(), loadCourtFilter()])
   const any = settings !== null || Object.keys(colours).length > 0 || courtFilter.length > 0
-  // 1 (not "now"): a copy the account already has on the server is newer and wins; if the server has none, this is sent
   return { colours, courtFilter, settings: normalizeSettings(settings), updatedAt: any ? 1 : 0 }
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
-// The colour of every court, the court filter and the view settings. They are kept on the phone (per account) and on
-// the InterNyay server, so they follow the account to a new phone. The newest change wins.
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const { session } = useAuth()
   const userId = session?.user.id
@@ -61,7 +57,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     setPrefs(next)
   }, [])
 
-  // Open this account's preferences from the phone (signed out: only the view settings of the device)
   useEffect(() => {
     ready.current = false
     let live = true
@@ -82,7 +77,6 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
     return () => { live = false; setLoaded(false) }
   }, [userId, apply])
 
-  // Bring the phone and the server to the same copy: the newer one wins. A failure (no internet) is tried again later
   const sync = useCallback(async () => {
     const round = async (tok: string, uid: number | string) => {
       const server = await api.fetchPrefs(tok)
@@ -95,10 +89,8 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
         savePrefs(uid, next)
       } else if (mine.updatedAt > server.updatedAt) {
         const stored = await api.savePrefsOnServer(tok, toData(mine), mine.updatedAt)
-        // Changed on the phone while sending: that newer change is sent in the next round
         if (user.current !== uid || current.current.updatedAt !== mine.updatedAt) { again.current = true; return }
         if (stored.updatedAt > mine.updatedAt) {
-          // Another phone saved later than this one
           const next = normalizePrefs(stored.data, stored.updatedAt)
           apply(next)
           saveSettings(next.settings)

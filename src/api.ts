@@ -10,14 +10,12 @@ class ApiError extends Error {
   }
 }
 
-// Safe reads from a caught value (anything can be thrown): the message to show and the HTTP status, if it is an ApiError
 export const errorMessage = (e: unknown, fallback: string): string => (e instanceof Error && e.message) || fallback
 export const errorStatus = (e: unknown): number | undefined => (e instanceof ApiError ? e.status : undefined)
 
 let onUnauthorized: (() => void) | null = null
 export const setUnauthorizedHandler = (fn: (() => void) | null) => { onUnauthorized = fn }
 
-// A request that gets no answer at all (a weak connection that never drops) must not leave a spinner running for ever
 const REQUEST_TIMEOUT_MS = 30_000
 
 const UNREACHABLE = 'Cannot reach InterNyay. Check your internet connection and try again.'
@@ -38,7 +36,6 @@ async function send<T>(path: string, init: RequestInit, token?: string | null): 
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     })
-    // The timer also covers reading the body, so a server that stops halfway is cut off too
     text = await res.text()
   } catch {
     throw new ApiError(UNREACHABLE, 0)
@@ -91,6 +88,9 @@ export const fetchCases = (token: string) => DEMO ? Promise.resolve(demo.cases()
 export const fetchHearings = (token: string, from: string, to: string) =>
   DEMO ? Promise.resolve(demo.hearings()) : allPages<HearingRow>('/hearings', token, { from, to })
 
+export const fetchCaseHearings = (token: string, caseId: number) =>
+  DEMO ? Promise.resolve(demo.hearings().filter(r => r.caseId === caseId)) : get<HearingRow[]>(`/cases/${caseId}/hearings`, token)
+
 export const fetchMiscApplications = (token: string) =>
   DEMO ? Promise.resolve(demo.miscApplications()) : allPages<MiscApplication>('/misc-applications', token, {})
 
@@ -98,7 +98,6 @@ export const fetchMe = (token: string) => DEMO ? Promise.resolve(demo.user) : ge
 
 export const fetchCourts = (token: string) => DEMO ? Promise.resolve(demo.courts()) : get<CourtRow[]>('/courts', token)
 
-// The same court preferences the web app uses (/court-preferences). Without a chosen court the app shows every court
 export const fetchCourtPreferences = (token: string) => DEMO ? Promise.resolve<CourtPreferences | null>(null) : get<CourtPreferences>('/court-preferences', token)
 
 export const fetchHolidays = (token: string) => DEMO ? Promise.resolve(demo.holidays()) : get<Holiday[]>('/holidays', token)
@@ -117,11 +116,25 @@ export async function fetchJudgeLeaves(token: string): Promise<JudgeLeave[]> {
   })
 }
 
+export interface CauseListResult { status: string; causeListNo?: number | null; message?: string | null }
+export interface CaptchaChallenge { needsCaptcha: true; challengeId: string; captchaImage: string; message?: string }
+export const isChallenge = (r: unknown): r is CaptchaChallenge => !!r && (r as CaptchaChallenge).needsCaptcha === true && !!(r as CaptchaChallenge).challengeId
+
+export const refreshCauseList = (token: string, caseId: number, date: string): Promise<CauseListResult | CaptchaChallenge> =>
+  DEMO ? Promise.resolve({ status: 'UPDATED', causeListNo: 10 + caseId }) : send(`/cases/${caseId}/cause-list/refresh${qs({ date })}`, { method: 'POST' }, token)
+
+export const answerCaptcha = (token: string, id: string, captcha: string): Promise<CauseListResult | CaptchaChallenge> =>
+  send(`/captcha/${encodeURIComponent(id)}/answer`, { method: 'POST', body: JSON.stringify({ captcha }) }, token)
+
+export const newCaptcha = (token: string, id: string): Promise<CaptchaChallenge> =>
+  send(`/captcha/${encodeURIComponent(id)}/refresh`, { method: 'POST' }, token)
+
+export const cancelCaptcha = (token: string, id: string): Promise<void> =>
+  send<void>(`/captcha/${encodeURIComponent(id)}/cancel`, { method: 'POST' }, token).catch(() => undefined)
+
 export const fetchHearingLeave = (token: string, date: string) =>
   DEMO ? Promise.resolve(demo.leave(date)) : get<HearingLeave[]>('/cases/hearing-leave', token, { date })
 
-// Notes are private to the signed-in account and stored on the InterNyay server so they survive a new phone.
-// The server answers with the stored note; a deleted one comes back with deleted = true
 export interface ServerNote {
   id: string
   title: string
@@ -150,7 +163,6 @@ export const saveNoteOnServer = (token: string, n: Note): Promise<ServerNote> =>
 export const deleteNoteOnServer = (token: string, id: string, at: number): Promise<ServerNote> =>
   send<ServerNote>(`/notes/${encodeURIComponent(id)}?at=${at}`, { method: 'DELETE' }, token)
 
-// Colours, court filter and settings of the account. data is null and updatedAt 0 until something was saved
 interface ServerPrefs { data: unknown; updatedAt: number }
 
 export const fetchPrefs = (token: string): Promise<ServerPrefs> => get<ServerPrefs>('/app-preferences', token)

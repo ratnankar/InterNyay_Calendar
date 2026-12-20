@@ -45,7 +45,6 @@ function Row({ icon, title, sub, children }: { icon: IconName; title?: string; s
   )
 }
 
-// The coloured top of the sheet takes part in the drag-down-to-close gesture owned by <Sheet>
 function DragHead({ style, children }: { style: StyleProp<ViewStyle>; children: React.ReactNode }) {
   const drag = useContext(SheetDragContext)
   const head = <View style={style} collapsable={false}>{children}</View>
@@ -141,6 +140,8 @@ export default function EventSheet({ token, entry: e, colour, judgeLeaves, onNot
                 next={misc ? e.applicationNext : e.caseNext}
                 showNext={!misc || !disposedApp}
                 current={e.date}
+                caseId={e.caseId}
+                misc={misc}
               />
             </View>
             {e.outcome || e.notes ? (

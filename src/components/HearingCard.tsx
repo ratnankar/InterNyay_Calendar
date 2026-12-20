@@ -5,7 +5,7 @@ import { HearingEntry, HearingLeave } from '../types'
 import { applicationFields, badgesOf, chequeFields, hearingFields, roomOf } from '../hearings'
 import { todayKey } from '../dates'
 import { leaveNotice } from '../leave'
-import { listNoOf } from '../listNo'
+import { listNoOf, useListNoVersion } from '../listNo'
 import { useNotes } from '../NotesContext'
 import { copyText, openVc } from '../share'
 import { cardShadow, font, makeStyles, radius, readable, theme, withAlpha } from '../theme'
@@ -13,6 +13,7 @@ import Chevron from './Chevron'
 import DetailTable from './DetailTable'
 import Expand from './Expand'
 import HistoryPanel from './HistoryPanel'
+import ListNoRefresh from './ListNoRefresh'
 import Icon from './Icon'
 import Tappable from './Tappable'
 
@@ -49,12 +50,14 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
   const misc = e.kind === 'misc'
   const hasResult = !!(e.outcome || e.notes)
 
-  const listNo = misc ? undefined : leave?.causeListNo ?? listNoOf(e.caseId, e.date)
+  useListNoVersion()
+  const listNo = misc ? (e.portalSynced ? e.miscListNo ?? listNoOf(e.caseId, e.date) : undefined) : listNoOf(e.caseId, e.date) ?? leave?.causeListNo ?? undefined
+  const notPast = e.date >= todayKey()
+  const canLook = notPast && (misc ? !!e.portalSynced && e.upcoming : e.caseStatus !== 'Decided' && e.caseStatus !== 'Withdrawn')
   const judge = leave?.judgeName || e.judgeName
   const vcLink = leave?.vcLink || e.vcLink || undefined
   const badges = badgesOf(e)
 
-  // Join / copy the VC link straight from the card, without opening the full details
   const [vcNote, setVcNote] = useState<'copied' | 'failed' | null>(null)
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (noteTimer.current) clearTimeout(noteTimer.current) }, [])
@@ -65,18 +68,14 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
   }
   const joinVc = () => { if (vcLink) openVc(vcLink).then(ok => { if (!ok) flash('failed') }) }
   const copyVc = () => { if (vcLink) copyText(vcLink.trim()).then(ok => flash(ok ? 'copied' : 'failed')) }
-  // Only for today and later dates: a past hearing has no VC to join, whether or not it was marked heard
   const showVc = !!vcLink?.trim() && e.date >= todayKey()
 
-  // Tapping the top of the card (or "More details") opens the details; tapping it again closes them
   const toggle = useCallback(() => setMore(v => !v), [])
 
   return (
     <View style={[s.card, highlighted && { borderColor: colour }]}>
       <View style={[s.bar, { backgroundColor: colour }]} />
       <View style={s.body}>
-        {/* The whole top of the card is one tap target. It is not announced separately: screen readers use the
-            "More details" button below, which does the same thing. */}
         <Tappable onPress={toggle} pressedScale={0.99} accessible={false}>
           <View style={s.top}>
             {hideCourt ? null : (
@@ -84,9 +83,14 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
                 <Text style={[s.chipText, { color: readable(colour).ink }]} numberOfLines={1}>{e.court}</Text>
               </View>
             )}
-            {e.courtNo ? <View style={s.courtNo}><Text style={s.courtNoText}>Court No. {e.courtNo}</Text></View> : null}
+            {e.courtNo ? <View style={s.courtNo}><Text style={s.courtNoText} numberOfLines={1}>Court No. {e.courtNo}</Text></View> : null}
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText} numberOfLines={1}>Misc. application</Text></View> : null}
-            {listNo ? <View style={s.listNo}><Text style={s.listNoText}>List no. {listNo}</Text></View> : null}
+            {listNo ? (
+              <View style={s.listNo}>
+                <Text style={s.listNoText}>List no. {listNo}</Text>
+                {canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> : null}
+              </View>
+            ) : canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber={false} /> : null}
             {!e.upcoming ? <View style={s.heard}><Text style={s.heardText}>Heard</Text></View> : null}
           </View>
 
@@ -141,13 +145,18 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
         <Expand open={more}>
           <View style={s.full}>
             {badges.length ? <View style={s.badges}>{badges.map(t => <View key={t} style={s.badge}><Text style={s.badgeText}>{t}</Text></View>)}</View> : null}
-            <DetailTable fields={misc ? applicationFields(e) : hearingFields(e, { judge, vcLink, listNo }).filter(([label]) => label !== 'VC Link')} />
+            <DetailTable
+              fields={misc ? applicationFields(e) : hearingFields(e, { judge, vcLink, listNo }).filter(([label]) => label !== 'VC Link')}
+              lead={canLook && !misc && listNo ? { 'Cause List No': <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> } : undefined}
+            />
             {misc ? null : <DetailTable title={CHEQUE_TITLE} fields={chequeFields(e)} />}
             <HistoryPanel
               items={misc ? e.applicationHearings : e.caseHistory}
               next={misc ? e.applicationNext : e.caseNext}
               showNext={!misc || !!e.applicationNext || !e.disposedOn}
               current={e.date}
+              caseId={e.caseId}
+              misc={misc}
             />
           </View>
         </Expand>
@@ -173,18 +182,17 @@ const useS = makeStyles(() => StyleSheet.create({
   card: { flexDirection: 'row', backgroundColor: theme.card, borderRadius: radius.md, borderWidth: 1.5, borderColor: theme.line, overflow: 'hidden', marginBottom: 12, ...cardShadow },
   bar: { width: 6 },
   body: { flex: 1, padding: 14 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'nowrap' },
+  top: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' },
   chip: { flexShrink: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '45%' },
   chipText: { ...font.caption, fontWeight: '700' },
   courtNo: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   courtNoText: { flexShrink: 0, ...font.caption, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
   miscTag: { flexShrink: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   miscTagText: { ...font.caption, fontWeight: '700', color: theme.ink },
-  // Same size as the other tags, pushed to the top right corner of the card
   heard: { marginLeft: 'auto', flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: theme.line },
   heardText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.muted },
-  listNo: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
-  listNoText: { flexShrink: 0, ...font.caption, fontVariant: font.digits, fontWeight: '700', color: theme.ink },
+  listNo: { flexDirection: 'row', alignItems: 'center', gap: 4, flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  listNoText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.ink },
   title: { ...font.title, fontWeight: '700', color: theme.ink },
   caseNo: { ...font.small, color: theme.muted, marginTop: 2 },
   leave: { backgroundColor: theme.dangerSoft, borderRadius: 8, padding: 8, marginTop: 8 },

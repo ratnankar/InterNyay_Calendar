@@ -50,8 +50,6 @@ export default function SearchScreen({ visible, token, entries, judgeLeaves, col
 
   if (!visible && (q || open)) { setQ(''); setOpen(null) }
 
-  // The searchable text of every entry is built once per data load (on the first search), not on every keystroke,
-  // and the list follows the typing a moment later so the keyboard never waits for it
   const query = useDeferredValue(q)
 
   const results = useMemo(() => {

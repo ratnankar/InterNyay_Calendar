@@ -20,7 +20,7 @@ export interface CaseParty {
   subType?: string | null
 }
 
-export interface ClientRef {
+interface ClientRef {
   id: number
   name?: string | null
 }
@@ -121,6 +121,9 @@ export interface MiscApplication {
   applicationDocument?: MiscDocument | null
   orderDocument?: MiscDocument | null
   additionalDocuments?: MiscDocument[] | null
+  portalSynced?: boolean
+  causeListNo?: number | null
+  listingDate?: string | null
 }
 
 export interface Page<T> {
@@ -176,6 +179,8 @@ export interface HearingEntry {
   floor: string
 
   upcoming: boolean
+  portalSynced?: boolean
+  miscListNo?: number
 
   applicationType: string
   applicationStatus: string
@@ -241,14 +246,10 @@ export interface Note {
   pinned?: boolean
   createdAt: number
   updatedAt: number
-  // Set on a note that was deleted: only a marker is kept until the deletion reaches the server
   deleted?: boolean
-  // updatedAt of the version the server has; the note still has to be sent when it differs from updatedAt
   synced?: number
 }
 
-// The courts the account works at, as set in the InterNyay web app (Profile). effective: the courts to open by default,
-// the one with the most cases first; custom: the user chose them (false: they are just the courts that have cases)
 export interface CourtPreferences {
   custom: boolean
   effective: { id: number; court: string; district?: string | null; cases?: number }[]

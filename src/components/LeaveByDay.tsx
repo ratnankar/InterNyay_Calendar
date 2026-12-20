@@ -34,7 +34,6 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
   useOnChange(monthProp, setMonth)
   const scroller = useRef<React.ComponentRef<typeof ScrollView>>(null)
   const [viewport, setViewport] = useState(0)
-  // Opens on the current date; "All days" is the optional whole-month overview
   const [all, setAll] = useState(false)
   const [mode, setMode] = useState<'days' | 'archive'>('days')
   const [pickerOpen, setPickerOpen] = useState(false)
@@ -44,10 +43,8 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
   const [limits, setLimits] = useState<Record<string, number>>({})
   const first = useRef(true)
 
-  // One search box for both views: judge name, court, district or reason (never a date)
   const needle = archiveQuery.trim().toLowerCase()
   const searching = needle.length > 0
-  // While searching, matches are shown for the whole month rather than a single day
   const day: string | null = all || searching ? null : month
   const today = todayKey()
   const thisMonth = today.slice(0, 7)
@@ -60,7 +57,6 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
     [leaves, needle],
   )
 
-  // Keyed on the month, not the day: picking another day of the same month must not rebuild anything
   const monthId = month.slice(0, 7)
   const keys = useMemo(() => {
     const d = parseKey(monthId + '-01')
@@ -74,16 +70,12 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
     return m
   }, [entries])
 
-  // Cheap part, for the whole month: which judges are on leave each day (also drives the red dots)
   const leavesByDay = useMemo(() => {
     const out = new Map<string, JudgeLeave[]>()
     keys.forEach(k => out.set(k, leavesOn(visibleLeaves, k)))
     return out
   }, [keys, visibleLeaves])
 
-  // Costly part (matching each leave to your hearings) runs only for the days actually shown
-  // A busy day has dozens of judges. The first rows draw at once and the rest follow a moment later, so
-  // changing the date answers immediately instead of waiting for every row to be built
   const [full, setFull] = useState(false)
   const [pages, setPages] = useState(1)
   const listKey = `${day}|${needle}|${all}`
@@ -120,12 +112,10 @@ export default function LeaveByDay({ month: monthProp, leaves, archive, entries,
   }
   const pickDay = (key: string) => { setAll(false); choose(key) }
 
-  // Month changes keep the current view (one day or the whole-month overview); the current month lands on today
   const moveTo = (key: string) => choose(key.startsWith(thisMonth) ? today : key)
 
   const clear = () => setAll(true)
   const getDay = useLatest(day)
-  // Stable, so only the chip that was selected and the one now selected redraw on a pick
   const getChoose = useLatest(choose)
   const onChip = useCallback((k: string) => { if (k === getDay()) setAll(true); else { setAll(false); getChoose()(k) } }, [getChoose, getDay])
 

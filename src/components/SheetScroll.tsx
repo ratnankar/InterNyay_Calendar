@@ -1,4 +1,4 @@
-import { useContext, useRef } from 'react'
+import { useContext, useMemo, useRef, useState } from 'react'
 import { NativeScrollEvent, NativeSyntheticEvent, ScrollView, ScrollViewProps, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import { useSharedValue } from 'react-native-reanimated'
@@ -6,20 +6,19 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SheetDragContext } from './sheetDrag'
 
 interface Props extends ScrollViewProps {
-  // A sheet whose body takes its own drags (a drawing pad) turns the drag-down-to-close off for the body
   dragToClose?: boolean
 }
 
-// The list's native scrolling and the sheet's drag-down-to-close run side by side; the drag only moves the sheet
-// when the list was at its top as the finger landed
 export default function SheetScroll({ children, dragToClose = true, onScroll, contentContainerStyle, ...rest }: Props) {
   const insets = useSafeAreaInsets()
   const drag = useContext(SheetDragContext)
   const atTop = useSharedValue(true)
-  const list = useRef(Gesture.Native())
+  const [native] = useState(() => Gesture.Native())
+  const lastTop = useRef(true)
 
   const track = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    atTop.set(e.nativeEvent.contentOffset.y <= 0)
+    const top = e.nativeEvent.contentOffset.y <= 0
+    if (top !== lastTop.current) { lastTop.current = top; atTop.set(top) }
     onScroll?.(e)
   }
 
@@ -35,11 +34,12 @@ export default function SheetScroll({ children, dragToClose = true, onScroll, co
       {children}
     </ScrollView>
   )
-  if (!drag || !dragToClose) return <View style={s.fill}>{scroll}</View>
+  const body = useMemo(
+    () => (drag && dragToClose ? drag.body(() => { 'worklet'; return atTop.get() }).simultaneousWithExternalGesture(native) : null),
+    [drag, dragToClose, atTop, native],
+  )
+  if (!body) return <View style={s.fill}>{scroll}</View>
 
-  // eslint-disable-next-line react-hooks/refs
-  const native = list.current
-  const body = drag.body(() => { 'worklet'; return atTop.get() }).simultaneousWithExternalGesture(native)
   return (
     <GestureDetector gesture={body}>
       <View style={s.fill} collapsable={false}>

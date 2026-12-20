@@ -46,7 +46,6 @@ export async function loadCourtFilter(): Promise<string[]> {
   try { const v = JSON.parse(raw); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : [] } catch { return [] }
 }
 
-// Colours, court filter and settings of one account, kept per account on the phone and synced to the server
 export async function loadPrefs(userId: number | string): Promise<Prefs | null> {
   return loadedPrefs(await readBig<unknown>(`internyay_prefs_${userId}`))
 }

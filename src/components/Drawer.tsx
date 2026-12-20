@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler'
 import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated'
@@ -12,8 +12,6 @@ import { liftShadow, theme, makeStyles } from '../theme'
 interface Props {
   visible: boolean
   onClose: () => void
-  // Called once the menu has finished sliding out and is gone. Use it to start whatever the menu item opens
-  // (a sheet, a refresh) so that work never competes with the slide-out animation.
   onClosed?: () => void
   children: React.ReactNode
 }
@@ -22,17 +20,13 @@ const OPEN_MS = 450
 const CLOSE_MS = 320
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1)
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
-// Keeps the panel's shadow off the screen edge while it is parked outside the screen
 const SHADOW_GAP = 16
 
-// The panel and the finger are both handled on the UI thread (Reanimated + Gesture Handler), so the menu keeps
-// moving smoothly while the screen behind it is busy rendering
 export default function Drawer({ visible, onClose, onClosed, children }: Props) {
   const s = useS()
   const { width } = useWindowDimensions()
   const panel = Math.min(320, Math.round(width * 0.85))
   const [mounted, setMounted] = useState(visible)
-  // Cached as one layer on Android only while moving; a resting list inside a cached layer scrolls badly
   const [moving, setMoving] = useState(true)
   const t = useSharedValue(0)
   const from = useSharedValue(1)
@@ -46,7 +40,6 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
     if (to === 1) { setMoving(false); return }
     laidOut.current = false
     setMounted(false)
-    // Closed from here (tap, swipe, back): tell the screen only now that the menu is gone
     if (byUser) getOnClose()()
     getOnClosed()?.()
   }, [getOnClose, getOnClosed])
@@ -68,7 +61,6 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
     else if (mounted) slideTo(0)
   }, [visible, mounted, slideTo])
 
-  // Start sliding only once the Modal has laid out its content, or the first frames are lost
   const onPanelLayout = useCallback(() => {
     if (laidOut.current) return
     laidOut.current = true
@@ -80,8 +72,7 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
     slideTo(0, true)
   }, [slideTo])
 
-  // Swipe left anywhere to close. It can be caught mid-slide, and the release carries the finger's speed
-  const pan = Gesture.Pan()
+  const pan = useMemo(() => Gesture.Pan()
     .activeOffsetX(-10)
     .failOffsetY([-15, 15])
     .onStart(() => {
@@ -90,7 +81,6 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
       scheduleOnRN(setMoving, true)
     })
     .onUpdate(e => { t.set(Math.max(0, Math.min(1, from.get() + e.translationX / panel))) })
-      // False positive: done() runs after the slide finishes, never during render
       // eslint-disable-next-line react-hooks/refs
     .onEnd((e, success) => {
       const close = success && (e.translationX < -panel * 0.3 || e.velocityX < -500)
@@ -103,7 +93,7 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
       t.set(reduce
         ? withTiming(to, { duration: 0 }, settled)
         : withSpring(to, { duration: 560, dampingRatio: 1, velocity: e.velocityX / panel, overshootClamping: true }, settled))
-    })
+    }), [t, from, panel, reduce, done])
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: t.get() }))
   const panelStyle = useAnimatedStyle(() => ({ transform: [{ translateX: (t.get() - 1) * (panel + SHADOW_GAP) }] }))

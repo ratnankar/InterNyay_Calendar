@@ -9,11 +9,6 @@ interface Props {
   style?: StyleProp<ViewStyle>
 }
 
-// Opens and closes a block of content by animating its height and fading it, on every platform.
-// LayoutAnimation does nothing on the web, so collapsible parts use this instead.
-// The content is only mounted while it is open or still closing. Before and after the animation it has its natural
-// height (nothing is measured or clipped), so a list inside that grows later is never cut off, and a block that
-// starts open shows at its full size on the first frame.
 interface Change {
   open: boolean
   reduce: boolean
@@ -24,7 +19,6 @@ interface Change {
 export default function Expand({ open, children, style }: Props) {
   const reduce = useReduceMotion()
   const [mounted, setMounted] = useState(open)
-  // true only while the height is being animated
   const [fixed, setFixed] = useState(false)
   const [change, setChange] = useState<Change | null>(null)
   const height = useAnimatedValue(0)
@@ -71,7 +65,6 @@ export default function Expand({ open, children, style }: Props) {
       phase.current = 'opening'
       target.current = -1
       if (!change.wasMounted) {
-        // Starts closed; onLayout below measures the content and runs the animation
         height.setValue(0)
         fade.setValue(0)
       } else if (measured.current > 0) {
@@ -92,8 +85,6 @@ export default function Expand({ open, children, style }: Props) {
 
   const onLayout = (h: number) => {
     measured.current = h
-    // The first measurement starts the animation; a later one (content that re-flowed while opening) only
-    // re-aims it quickly, so the block never restarts from the beginning
     if (phase.current === 'opening' && h > 0 && Math.abs(h - target.current) > 0.5) animate(h, true, target.current < 0 ? duration.base : duration.fast)
   }
 

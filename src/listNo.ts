@@ -1,8 +1,18 @@
+import { useSyncExternalStore } from 'react'
 import { fetchHearingLeave } from './api'
 import { HearingEntry, HearingLeave } from './types'
 
 const known = new Map<string, number>()
 const asked = new Set<string>()
+
+let version = 0
+const watchers = new Set<() => void>()
+export const useListNoVersion = () => useSyncExternalStore(l => { watchers.add(l); return () => { watchers.delete(l) } }, () => version, () => 0)
+export function setListNo(caseId: number, date: string, n: number) {
+  known.set(`${caseId}|${date}`, n)
+  version++
+  watchers.forEach(w => w())
+}
 
 export const listNoOf = (caseId: number, date: string): number | undefined => known.get(`${caseId}|${date}`)
 

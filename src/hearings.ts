@@ -111,7 +111,6 @@ function applicationStatusText(e: Pick<HearingEntry, 'applicationStatus' | 'appl
   return isDisposed(e.applicationStatus) && e.applicationOutcome ? `${e.applicationStatus} - ${e.applicationOutcome}` : e.applicationStatus || 'Pending'
 }
 
-// The small tags of a hearing (status, nature, type; for an application its status and outcome). Shown in the card and used as filters
 export function badgesOf(e: HearingEntry): string[] {
   const misc = e.kind === 'misc'
   return [...(misc ? [e.applicationStatus || 'Pending', e.applicationOutcome] : [e.caseStatus, e.caseNature, e.reliefSought || e.caseType])]
@@ -296,6 +295,8 @@ export function buildEntries(cases: CaseItem[], rows: HearingRow[], today: strin
         floor: c?.floor || '',
 
         upcoming: !disposed && a.hearingDate === date,
+        portalSynced: !!a.portalSynced,
+        miscListNo: a.portalSynced && a.causeListNo != null && a.listingDate === date ? a.causeListNo : undefined,
         applicationType: a.applicationType.trim(),
         applicationStatus: (a.status || 'Pending').trim(),
         applicationOutcome: disposed ? (a.disposalOutcome || '').trim() : '',

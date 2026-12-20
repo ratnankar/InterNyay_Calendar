@@ -10,7 +10,6 @@ interface Props extends Omit<PressableProps, 'style' | 'children'> {
   containerStyle?: StyleProp<ViewStyle>
   pressedScale?: number
   hoverStyle?: StyleProp<ViewStyle>
-  // Chips and pills pass their selected state so they give a small pop when they become selected
   selected?: boolean
 }
 
@@ -41,7 +40,6 @@ export default function Tappable({ children, style, containerStyle, pressedScale
       {...rest}
       {...hoverProps}
       style={containerStyle}
-      // A chip that is about to become selected ticks; pressing the already selected one stays quiet
       onPress={onPress ? (e: GestureResponderEvent) => { if (selected === false) tickHaptic(); onPress(e) } : undefined}
       onPressIn={(e: GestureResponderEvent) => { spring(pressedScale); onPressIn?.(e) }}
       onPressOut={(e: GestureResponderEvent) => { spring(1); onPressOut?.(e) }}

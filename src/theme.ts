@@ -128,8 +128,6 @@ export const liftShadow = Platform.select({
   default: { boxShadow: '0 2px 4px rgba(10,22,40,0.10), 0 14px 28px -12px rgba(10,22,40,0.38)' },
 }) as object
 
-// Court colours. The first twelve are the original defaults (a court without a chosen colour takes them in order),
-// the rest are extra choices; the picker shows them PALETTE_COLUMNS to a row
 export const PALETTE_COLUMNS = 6
 export const PALETTE = [
   '#039BE5', '#2FA56F', '#8E24AA', '#E0675C', '#F4511E', '#3F51B5',

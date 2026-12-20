@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
 import { Field } from '../hearings'
@@ -10,6 +10,7 @@ interface Props {
   fields: Field[]
   mono?: string[]
   title?: string
+  lead?: Record<string, ReactNode>
 }
 
 const isWide = ([label, value]: Field) => label === 'Description' || value.includes('\n')
@@ -23,7 +24,7 @@ interface Line {
   wide: boolean
 }
 
-export default function DetailTable({ fields, mono = ['CNR No'], title }: Props) {
+export default function DetailTable({ fields, mono = ['CNR No'], title, lead }: Props) {
   const s = useS()
   const [width, setWidth] = useState(0)
   const pairs = width >= TWO_COLUMNS ? 2 : 1
@@ -54,9 +55,8 @@ export default function DetailTable({ fields, mono = ['CNR No'], title }: Props)
             {row.fields.map(([label, value], i) => (
               <View key={label} style={[s.pair, i > 0 && s.pairLine]}>
                 <View style={s.labelCell}><Text style={s.label}>{label}</Text></View>
-                {/* Only the CNR number can be selected for copying: on Android a selectable text takes over the touch, so a drag that
-                    starts on it would not scroll the list */}
-                <View style={s.valueCell}>
+                <View style={[s.valueCell, lead?.[label] ? s.valueLead : null]}>
+                  {lead?.[label] ?? null}
                   {isLink([label, value]) ? (
                     <Text style={[s.value, s.link]} accessibilityRole="link" onPress={() => openLink(value)}>{value}</Text>
                   ) : (
@@ -86,6 +86,7 @@ const useS = makeStyles(() => StyleSheet.create({
   valueCell: { flex: 1, minWidth: 0, paddingHorizontal: 10, paddingVertical: 9, justifyContent: 'center' },
   label: { ...font.small, fontWeight: '600', color: theme.ink },
   value: { ...font.small, color: theme.ink },
+  valueLead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', gap: 8 },
   mono: { fontFamily: theme.mono },
   link: { color: theme.brand, textDecorationLine: 'underline' },
 }))

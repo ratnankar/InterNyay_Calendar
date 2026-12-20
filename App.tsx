@@ -1,4 +1,3 @@
-import PerfMeter from './src/components/PerfMeter'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
@@ -50,19 +49,18 @@ function Root() {
 
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-    <SafeAreaProvider>
-      <AuthProvider>
-        <SettingsProvider>
-          <ThemeProvider>
-            <NotesProvider>
-              <Root />
-            </NotesProvider>
-          </ThemeProvider>
-        </SettingsProvider>
-      </AuthProvider>
-    </SafeAreaProvider>
-    {process.env.EXPO_PUBLIC_PERF === '1' && <PerfMeter />}
+    <GestureHandlerRootView style={s.fill}>
+      <SafeAreaProvider>
+        <AuthProvider>
+          <SettingsProvider>
+            <ThemeProvider>
+              <NotesProvider>
+                <Root />
+              </NotesProvider>
+            </ThemeProvider>
+          </SettingsProvider>
+        </AuthProvider>
+      </SafeAreaProvider>
     </GestureHandlerRootView>
   )
 }

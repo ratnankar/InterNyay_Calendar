@@ -84,7 +84,6 @@ export function dayLabel(key: string): string {
   return `${WEEKDAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`
 }
 
-// The same day-of-month in another month, held to that month's length (31 Jan -> 28 Feb)
 export function inMonth(key: string, year: number, month: number): string {
   const last = new Date(year, month + 1, 0).getDate()
   return dateKey(new Date(year, month, Math.min(parseKey(key).getDate(), last)))

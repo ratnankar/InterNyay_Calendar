@@ -15,21 +15,25 @@ interface Props {
   showNext?: boolean
   current?: string
   defaultOpen?: boolean
+  caseId?: number
+  misc?: boolean
 }
 
-export default function HistoryPanel({ items, next, showNext = true, current, defaultOpen = false }: Props) {
+export default function HistoryPanel({ items, next, showNext = true, current, defaultOpen = false, caseId, misc = false }: Props) {
   const s = useS()
   const [open, setOpen] = useState(defaultOpen)
 
   return (
     <View style={s.wrap}>
       <View style={s.head}>
-        <Tappable onPress={() => setOpen(v => !v)} pressedScale={0.98} accessibilityRole="button" accessibilityState={{ expanded: open }}
-          accessibilityLabel={`Hearing history, ${items.length} ${items.length === 1 ? 'entry' : 'entries'}`} style={s.toggle}>
-          <Chevron open={open} name="chevronRight" openDeg={90} size={18} color={theme.muted} />
-          <Text style={s.toggleText}>Hearing History{items.length > 0 ? ` (${items.length})` : ''}</Text>
-        </Tappable>
-        <RefreshButton label="Refresh hearing history" size={32} />
+        <View style={s.title}>
+          <Tappable onPress={() => setOpen(v => !v)} pressedScale={0.98} accessibilityRole="button" accessibilityState={{ expanded: open }}
+            accessibilityLabel={`Hearing history, ${items.length} ${items.length === 1 ? 'entry' : 'entries'}`} style={s.toggle}>
+            <Chevron open={open} name="chevronRight" openDeg={90} size={18} color={theme.muted} />
+            <Text style={s.toggleText}>Hearing History{items.length > 0 ? ` (${items.length})` : ''}</Text>
+          </Tappable>
+          <RefreshButton label="Refresh hearing history" size={32} caseId={caseId} misc={misc} />
+        </View>
         {showNext ? (
           <View style={s.next}>
             <Text style={s.nextLabel}>Next Hearing</Text>
@@ -61,7 +65,8 @@ export default function HistoryPanel({ items, next, showNext = true, current, de
 const useS = makeStyles(() => StyleSheet.create({
   wrap: { marginTop: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, marginRight: 'auto' },
+  title: { flexDirection: 'row', alignItems: 'center', gap: 4, marginRight: 'auto' },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6 },
   toggleText: { ...font.small, fontWeight: '700', color: theme.muted },
   next: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   nextLabel: { ...font.caption, color: theme.muted },

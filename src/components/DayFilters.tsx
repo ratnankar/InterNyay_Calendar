@@ -7,7 +7,6 @@ import Tappable from './Tappable'
 
 interface Option { value: string; count: number }
 
-// Distinct values with how many hearings have them. Values that differ only in letter case are one value
 function tally(values: string[][]): Option[] {
   const m = new Map<string, Option>()
   values.forEach(list => list.forEach(v => {
@@ -23,6 +22,7 @@ interface Props {
   entries: HearingEntry[]
   colourOf: (court: string) => string
   court: string | null
+  preferred?: string[]
   onCourt: (v: string | null) => void
 }
 
@@ -35,7 +35,6 @@ function Row({ label, options, value, onChange, total, colourOf }: {
   colourOf?: (v: string) => string
 }) {
   const s = useS()
-  // One court on the day leaves nothing to choose
   if (options.length < 2) return null
   const chip = (key: string, text: string, count: number, on: boolean, onPress: () => void, dot?: string) => (
     <Tappable key={key} onPress={onPress} selected={on} pressedScale={0.95} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${label}: ${text}`} style={[s.chip, on && s.chipOn]}>
@@ -55,10 +54,14 @@ function Row({ label, options, value, onChange, total, colourOf }: {
   )
 }
 
-// Court chips at the top of a day
-export default function DayFilters({ entries, colourOf, court, onCourt }: Props) {
+export default function DayFilters({ entries, colourOf, court, preferred, onCourt }: Props) {
   const s = useS()
-  const courts = useMemo(() => tally(entries.map(e => (e.court ? [e.court] : []))), [entries])
+  const courts = useMemo(() => {
+    const list = tally(entries.map(e => (e.court ? [e.court] : [])))
+    if (!preferred?.length) return list
+    const rank = (v: string) => { const i = preferred.findIndex(p => p.toLowerCase() === v.toLowerCase()); return i < 0 ? preferred.length : i }
+    return list.map((o, i) => ({ o, i })).sort((a, b) => rank(a.o.value) - rank(b.o.value) || a.i - b.i).map(x => x.o)
+  }, [entries, preferred])
   return (
     <View style={s.wrap}>
       <Row label="Courts" options={courts} value={court} onChange={onCourt} total={entries.length} colourOf={colourOf} />

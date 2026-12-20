@@ -17,7 +17,6 @@ interface Props {
 
 type Tool = 'pen' | 'eraser'
 
-// The eraser has no glyph in the icon font we use, so it is drawn here
 function EraserIcon({ size, color }: { size: number; color: string }) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={false}>

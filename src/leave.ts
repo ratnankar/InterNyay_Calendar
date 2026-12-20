@@ -1,7 +1,6 @@
 import { shortDate } from './dates'
 import { HearingEntry, HearingLeave, JudgeLeave } from './types'
 
-// "12 Oct" for one day, "12 Oct – 14 Oct" for a span
 const spanText = (from: string, to?: string | null): string =>
   `${shortDate(from)}${to && to !== from ? ` – ${shortDate(to)}` : ''}`
 
@@ -11,8 +10,6 @@ export function leaveNotice(leave: HearingLeave): string {
 }
 
 const TITLES = new Set(['hon', 'honble', 'honourable', 'justice', 'judge', 'mr', 'ms', 'mrs', 'dr', 'shri', 'smt', 'sh', 'ld', 'sri'])
-// Splitting a name is the costly part of matching and the same few names are compared thousands of times
-// (every leave against every hearing, for every day), so each name is split only once
 const wordsCache = new Map<string, string[]>()
 const words = (name: string): string[] => {
   let w = wordsCache.get(name)
@@ -54,7 +51,6 @@ const covers = (l: JudgeLeave, date: string): boolean => date >= l.leaveFrom && 
 
 export const leavesOn = (leaves: JudgeLeave[], date: string): JudgeLeave[] => leaves.filter(l => covers(l, date))
 
-// Plain ordering. localeCompare is far too slow on Android for lists this long
 export const compare = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 export const compareNames = (a?: string | null, b?: string | null): number => compare((a || '').toLowerCase(), (b || '').toLowerCase())
 
@@ -63,8 +59,6 @@ type Who = Pick<HearingEntry, 'date' | 'judgeName' | 'court'>
 export const matchesLeave = (l: JudgeLeave, e: Who): boolean =>
   !!e.judgeName && covers(l, e.date) && sameJudge(l.name, e.judgeName) && sameCourt(l.court, e.court)
 
-// There are thousands of leaves and every hearing is looked up, so they are grouped by surname (which must be equal
-// for two names to match) once per list
 const indexes = new WeakMap<JudgeLeave[], Map<string, JudgeLeave[]>>()
 const surname = (name: string): string => { const w = words(name); return w[w.length - 1] || '' }
 

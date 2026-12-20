@@ -17,7 +17,6 @@ import LeaveBadge from './LeaveBadge'
 interface Props {
   year: number
   month: number
-  // Not read directly: it only makes the memoised grid redraw when the week start setting changes
   weekStart: 0 | 1
   byDate: Map<string, HearingEntry[]>
   holidayByDate: Map<string, Holiday>
@@ -25,7 +24,6 @@ interface Props {
   judgeLeaves: JudgeLeave[]
   selectedCourt: string[]
   selected?: string
-  // A date picked from the side calendar: its cell pops once (a new `id` plays it again)
   flash?: { date: string; id: number }
   colourOf: (court: string) => string
   onSelectDate: (key: string) => void
@@ -59,12 +57,10 @@ interface CellProps {
   onSelect: (key: string) => void
 }
 
-// One day. Memoised, so picking a date or changing the month only redraws the cells that actually changed.
 const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, sunday, isSelected, chips, capacity, roomy, chipH, flashId, onSelect }: CellProps) {
   const s = useS()
   const reduce = useReduceMotion()
   const pop = useAnimatedValue(0)
-  // Plays when the date is picked from the side calendar: the cell swells slightly and a brand-coloured wash fades out
   useEffect(() => {
     if (flashId === undefined || reduce) return
     pop.setValue(1)
@@ -84,7 +80,7 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
     >
       {(state) => (
       <Animated.View style={[s.tile, sunday && s.tileSunday, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
-      <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} />
+      {flashId !== undefined ? <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} /> : null}
       <View style={[s.num, isSelected && !isToday && s.numSelected, isToday && s.numToday]}>
         <Text style={[s.numText, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday, sunday && !isToday && !isSelected && s.numTextSunday]}>
           {startOfMonth ? `${day} ${monthName.slice(0, 3)}` : day}
@@ -125,7 +121,6 @@ interface GridProps {
   onSelectDate: (key: string) => void
 }
 
-// One month's grid. Three of these sit side by side so the neighbouring months are already there while sliding.
 const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate }: GridProps) {
   const s = useS()
   const today = todayKey()
@@ -139,7 +134,6 @@ const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, 
   const rowHeight = Math.max(MIN_ROW, viewport ? viewport / rows : MIN_ROW)
   const capacity = Math.max(1, Math.floor((rowHeight - NUMBER_BLOCK) / (chipH + 2)))
 
-  // Every day's items are worked out once per month or data change, not on every redraw
   const cells = useMemo(() => {
     const chipsFor = (key: string): Chip[] => {
       const out: Chip[] = []
@@ -204,21 +198,17 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
   const rowHeight = Math.max(MIN_ROW, viewport ? viewport / rows : MIN_ROW)
 
   const scrolls = viewport > 0 && rowHeight * rows > viewport + 1
-  // The slide runs on the UI thread; the month change itself is a low-priority render so it never stalls the animation
   const stepMonth = useCallback((d: number) => { startTransition(() => onChangeMonth(d)) }, [onChangeMonth])
   const pager = useMonthSlider(year * 12 + month, width, stepMonth, scrolls ? undefined : onSwipeUp)
 
   const names = weekdayNames().map(n => n.slice(0, 3))
   const shared = { width, viewport, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate }
-  // Previous, current and next month, each at its own fixed place in the strip
   const months = [-1, 0, 1].map(d => {
     const date = new Date(year, month + d, 1)
     const y = date.getFullYear()
     const m = date.getMonth()
     return { y, m, n: y * 12 + m, rows: Math.ceil((monthOffset(y, m) + new Date(y, m + 1, 0).getDate()) / 7) }
   })
-  // Only the month being looked at is drawn at once. Its neighbours, needed for the next swipe, follow in a
-  // background render, so changing month never waits for months that are off screen
   const settled = useDeferredValue(year * 12 + month)
   const trackHeightValue = Math.max(...months.map(c => Math.max(MIN_ROW, viewport ? viewport / c.rows : MIN_ROW) * c.rows))
 
@@ -251,7 +241,6 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
         refreshControl={refreshControl}
         onLayout={e => setViewport(e.nativeEvent.layout.height)}
         showsVerticalScrollIndicator={false}
-        // The coloured edge glow that Android draws when a finger drifts up or down during a sideways swipe
         overScrollMode="never"
         directionalLockEnabled
       >

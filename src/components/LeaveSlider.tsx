@@ -26,7 +26,6 @@ const singleCourt = (selected: string[]) => {
   return courts.length === 1 ? courts : []
 }
 
-// The panel comes to rest without bouncing past its end
 const SETTLE = { duration: 560, dampingRatio: 1, overshootClamping: true }
 
 const panelHeightOf = (zone: number) => Math.max(MIN_PANEL, Math.min(MAX_PANEL, Math.round(zone * 0.8)))
@@ -40,7 +39,6 @@ interface Props {
   leaves: JudgeLeave[]
   entries: HearingEntry[]
   courts: string[]
-  // The court the account prefers (first of the court preferences); opens the panel on it when no court is selected
   defaultCourt?: string
   selectedCourt: string[]
   colourOf: (court: string) => string
@@ -48,8 +46,6 @@ interface Props {
 
 function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bottomInset = 0, leaves, entries: entriesProp, courts, defaultCourt, selectedCourt, colourOf }: Props) {
   const s = useS()
-  // The month panel keeps its own date: picking a day or month here must not move the main hearing calendar.
-  // It follows the calendar when the calendar itself moves.
   const [viewDate, setViewDate] = useState(dateProp)
   useOnChange(dateProp, setViewDate)
   const date = scope === 'day' ? dateProp : viewDate
@@ -63,24 +59,18 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
   const preferred = defaultCourt && courts.includes(defaultCourt) ? [defaultCourt] : []
   const chosen = (selected: string[]) => {
     const one = singleCourt(selected)
-    // No court picked on the calendar: start on the preferred court ("All" is still one tap away)
     return one.length || selected.length ? one : preferred
   }
   const [chips, setChips] = useState<string[]>(() => (open ? chosen(selectedCourt) : []))
-  // Day view search: judge name, court, district or reason
   const [query, setQuery] = useState('')
   const needle = query.trim().toLowerCase()
-  // The day list is only built once the panel has been opened, so app start and reload stay light
   const [everOpened, setEverOpened] = useState(open)
   if (open && !everOpened) setEverOpened(true)
-  // And never in the same render that starts the panel moving
   const listReady = useDeferredValue(everOpened)
   if (!open && query) setQuery('')
 
   const panelHeight = panelHeightOf(zoneHeight)
 
-  // On a phone the keyboard slides over the bottom of the screen, and this panel is anchored to the bottom,
-  // so the search box ended up underneath it. While the keyboard is up, lift the panel above it and shrink it to fit.
   const zoneRef = useRef<ComponentRef<typeof View>>(null)
   const [lift, setLift] = useState(0)
   useEffect(() => {
@@ -98,13 +88,11 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
   const getLimit = useLatest(closedY)
   const getOpen = useLatest(open)
 
-  // The panel carries on at the speed the finger let go with, then comes to rest without bouncing past its end
   const settle = useCallback((target: boolean) => {
     const to = target ? 0 : getLimit()
     y.set(reduce ? to : withSpring(to, SETTLE))
   }, [y, reduce, getLimit])
 
-  // The panel is only drawn once it has been put at its real closed position, so it never flashes open on reload
   const placed = zoneHeight > 0
   const onZoneLayout = (e: LayoutChangeEvent) => {
     const height = e.nativeEvent.layout.height
@@ -123,9 +111,8 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
     if (courts) setChips(chosen(courts))
   })
 
-  // Dragging the handle: the panel follows the finger on the UI thread and keeps its speed on release
   const from = useSharedValue(0)
-  const pan = Gesture.Pan()
+  const pan = useMemo(() => Gesture.Pan()
     .activeOffsetY([-6, 6])
     .failOffsetX([-10, 10])
     .onStart(() => { cancelAnimation(y); from.set(y.get()) })
@@ -136,7 +123,7 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
       const to = target ? 0 : closedY
       y.set(reduce ? to : withSpring(to, { ...SETTLE, velocity: e.velocityY }))
       if (target !== open) scheduleOnRN(onOpenChange, target)
-    })
+    }), [y, from, closedY, open, reduce, onOpenChange])
   const scrim = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, 1 - y.get() / Math.max(closedY, 1))) }))
   const slide = useAnimatedStyle(() => ({ transform: [{ translateY: y.get() }] }))
 
@@ -144,7 +131,6 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
   const prefix = date.slice(0, 7)
   const label = daily ? longDate(date) : `${MONTHS[parseKey(date).getMonth()]} ${parseKey(date).getFullYear()}`
 
-  // The month list only depends on the month; a day pick inside it must not rebuild the lists below
   const stamp = daily ? date : prefix
   const monthLeaves = useMemo(
     () => (daily

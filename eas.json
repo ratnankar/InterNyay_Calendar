@@ -48,16 +48,6 @@
       "ios": {
         "simulator": true
       }
-    },
-    "perf": {
-      "extends": "preview",
-      "env": {
-        "EXPO_PUBLIC_API_BASE_URL": "https://api.internyay.publicvm.com/api",
-        "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID": "905072813135-n8hkf18j07spkm4o8dungeliuk62fa4p.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID": "905072813135-s6mh16ngp2rebjo3b23mn0c25mk34aq9.apps.googleusercontent.com",
-        "EXPO_PUBLIC_GOOGLE_IOS_URL_SCHEME": "com.googleusercontent.apps.905072813135-s6mh16ngp2rebjo3b23mn0c25mk34aq9",
-        "EXPO_PUBLIC_PERF": "1"
-      }
     }
   },
   "submit": {

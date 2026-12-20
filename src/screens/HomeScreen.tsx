@@ -35,11 +35,12 @@ import { useHearingData } from '../useHearingData'
 
 const NO_HOLIDAYS = new Map<string, Holiday>()
 const NO_DATES = new Set<string>()
+const NO_ENTRIES: HearingEntry[] = []
 
 export default function HomeScreen({ token }: { token: string }) {
   const s = useS()
   const { session, signOut } = useAuth()
-  const { entries, byDate, judgeLeaves, courts, preferredCourts, holidayByDate: allHolidays, noHearing: allNoHearing, loading, refreshing, error, notice, reload } = useHearingData(token, session?.user.id)
+  const { entries, byDate, judgeLeaves, courts, preferredCourts, holidayByDate: allHolidays, noHearing: allNoHearing, loading, refreshing, error, notice, reload, reloadCase } = useHearingData(token, session?.user.id)
   const { settings } = useSettings()
   const { colours, courtFilter: court, setColour, setCourtFilter: setCourt } = usePrefs()
   const holidayByDate = settings.showHolidays ? allHolidays : NO_HOLIDAYS
@@ -47,12 +48,8 @@ export default function HomeScreen({ token }: { token: string }) {
   const { docked, dockWidth, arrows, short } = useLayout()
 
   const [anchor, setAnchor] = useState(todayKey())
-  // The date highlighted in the grid: only one the person tapped. Sliding to another month keeps the day number in
-  // `anchor`, but that must not light up a card, so the highlight only shows while it still equals `anchor`.
-  // The day of month sliding comes back to (31 Jan -> 28 Feb -> 31 Mar), so going back never drifts to another day
   const homeDay = useRef(parseKey(todayKey()).getDate())
   const [picked, setPicked] = useState<string | null>(null)
-  // Set when a date is tapped in the side calendar, so that date's cell in the month grid pops
   const [flash, setFlash] = useState<{ date: string; id: number } | undefined>(undefined)
   const [sheetDate, setSheetDate] = useState<string | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -73,7 +70,6 @@ export default function HomeScreen({ token }: { token: string }) {
   useEffect(() => { loadMe() }, [loadMe])
 
   const sortedCourts = useMemo(() => [...courts].sort((a, b) => compareNames(a, b)), [courts])
-  // The judges on leave panels offer every court, the preferred ones first (the panel opens on the first preferred court)
   const leaveCourts = useMemo(() => {
     if (preferredCourts.length === 0) return sortedCourts
     return [...preferredCourts, ...sortedCourts.filter(c => !preferredCourts.includes(c))]
@@ -92,7 +88,6 @@ export default function HomeScreen({ token }: { token: string }) {
     if (courts.length > 0 && court.some(c => c && !courts.includes(c))) setCourt(court.filter(c => courts.includes(c)))
   }, [courts, court, setCourt])
 
-  // Urgent on purpose: the slide already runs on the UI thread, so holding the render back only adds delay
   const step = useCallback((d: number) => {
       setPicked(null)
       setFlash(undefined)
@@ -114,7 +109,6 @@ export default function HomeScreen({ token }: { token: string }) {
     setAnchor(next)
   }
 
-  // Keyed on the month, not the day: tapping another date in the same month must not rescan every hearing
   const monthKey = anchor.slice(0, 7)
   const monthEntries = useMemo(() => {
     const out: HearingEntry[] = []
@@ -131,12 +125,12 @@ export default function HomeScreen({ token }: { token: string }) {
     byDate.forEach((list, k) => { if (k.startsWith(month) && list.some(e => e.kind === 'hearing')) dates.push(k) })
     if (!dates.length) return
     let live = true
-    loadListNos(token, dates).then(changed => { if (live && changed) setItemsLoaded(n => n + 1) })
-    return () => { live = false }
+    const timer = setTimeout(() => {
+      loadListNos(token, dates).then(changed => { if (live && changed) setItemsLoaded(n => n + 1) })
+    }, 600)
+    return () => { live = false; clearTimeout(timer) }
   }, [token, month, byDate, loading])
 
-  // What a menu item opens (a sheet, a refresh) waits until the menu has finished sliding out, so the two never
-  // compete for the same frames. With the menu docked there is nothing to wait for.
   const afterDrawer = useRef<(() => void) | null>(null)
   const closeDrawerThen = (fn: () => void) => {
     if (docked || !drawerOpen) { setDrawerOpen(false); fn(); return }
@@ -154,10 +148,9 @@ export default function HomeScreen({ token }: { token: string }) {
   const refresh = () => { clearListNos(); reload(); loadMe() }
   const getRefresh = useLatest(refresh)
   const stableRefresh = useCallback(() => getRefresh()(), [getRefresh])
-  const refreshValue = useMemo(() => ({ refresh: stableRefresh, refreshing }), [stableRefresh, refreshing])
+  const refreshValue = useMemo(() => ({ refresh: stableRefresh, refreshing, refreshCase: reloadCase }), [stableRefresh, refreshing, reloadCase])
   const selectDate = useCallback((d: string) => { homeDay.current = parseKey(d).getDate(); setPicked(d); setAnchor(d); setSheetDate(d) }, [])
   const swipeUp = useCallback(() => setLeaveOpen(true), [])
-  // The side calendar: show the same date in the main calendar (highlighted, with a pop) without opening the date sheet
   const pickFromSide = useCallback((d: string) => {
     homeDay.current = parseKey(d).getDate()
     setPicked(d)
@@ -165,7 +158,6 @@ export default function HomeScreen({ token }: { token: string }) {
     setFlash(f => ({ date: d, id: (f?.id ?? 0) + 1 }))
   }, [])
 
-  // The notepad opens once the sheet or search it was started from has finished closing
   const notepadTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => () => { if (notepadTimer.current) clearTimeout(notepadTimer.current) }, [])
   const openCaseNotes = (e: HearingEntry, startNew = false) => {
@@ -204,7 +196,6 @@ export default function HomeScreen({ token }: { token: string }) {
 
   const a = parseKey(anchor)
   const shownAnchor = anchor
-  // The leave panel is mostly off screen, so its lists catch up after the calendar has been drawn
   const leaveDate = useDeferredValue(anchor)
   const shown = parseKey(shownAnchor)
   const isNowYear = a.getFullYear() === new Date().getFullYear()
@@ -215,7 +206,6 @@ export default function HomeScreen({ token }: { token: string }) {
   const subtitle = loading ? '' : rangeList.length ? countLabel(rangeList) : 'No hearings'
 
   const userName = session?.user.name || ''
-  // A load error comes first; otherwise the notice (offline copy, applications missing)
   const problem = error || notice
 
   const refreshControl = useMemo(
@@ -223,7 +213,6 @@ export default function HomeScreen({ token }: { token: string }) {
     [refreshing, stableRefresh],
   )
 
-  // No LayoutAnimation here: it would also animate every chip of the calendar grid, which hitches on a busy month
   const changeCourt = (next: typeof court) => { setCourt(next) }
 
   const picker = (
@@ -350,7 +339,7 @@ export default function HomeScreen({ token }: { token: string }) {
       <ErrorBoundary fallback={null} resetKey={sheetDate} onError={() => setSheetDate(null)}>
       <DateSheet
         token={token} date={sheetDate}
-        entries={sheetDate ? byDate.get(sheetDate) || [] : []}
+        entries={sheetDate ? byDate.get(sheetDate) || NO_ENTRIES : NO_ENTRIES}
         holiday={sheetDate ? holidayByDate.get(sheetDate) : undefined}
         noHearing={sheetDate ? noHearing.has(sheetDate) : false}
         judgeLeaves={judgeLeaves} courts={sortedCourts} leaveCourts={leaveCourts} defaultCourt={preferredCourts[0]} selectedCourt={court} preferredCourts={preferredCourts} colourOf={colourOf} onNote={openCaseNotes} onClose={() => setSheetDate(null)} onStep={stepSheetDay}

@@ -8,7 +8,6 @@ import { Note } from './types'
 
 type Patch = Partial<Pick<Note, 'title' | 'body' | 'ink' | 'pinned' | 'caseId' | 'caseTitle'>>
 type SaveStatus = 'saved' | 'saving' | 'error'
-// off: nothing to sync (demo), ok: the server has every note, syncing: a round is running, failed: some notes are waiting for internet
 type SyncState = 'off' | 'ok' | 'syncing' | 'failed'
 
 export const TITLE_MAX = 120
@@ -113,12 +112,10 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
       if (n.id !== id || n.deleted) return n
       const next = { ...n, ...patch }
       const changed = (Object.keys(patch) as (keyof Patch)[]).some(k => next[k] !== n[k])
-      // Every change (also pinning or linking to a case) gets a newer time, otherwise it is never sent to the server
       return changed ? { ...next, updatedAt: Math.max(Date.now(), n.updatedAt + 1) } : n
     }))
   }, [commit])
 
-  // The note stays as a small deletion marker until the server has it, so the deletion reaches the other phones
   const remove = useCallback((id: string) => commit(live.current.map(n => (n.id === id && !n.deleted ? tombstone(n, Date.now()) : n))), [commit])
 
   const runSync = useCallback(async (full: boolean) => {
@@ -143,14 +140,12 @@ export function NotesProvider({ children }: { children: React.ReactNode }) {
     }
   }, [token, userId, commit])
 
-  // Pull and push once the notes are loaded, and again whenever the app comes back to the front
   useEffect(() => { if (loaded && !loadFailed) runSync(true) }, [loaded, loadFailed, runSync])
   useEffect(() => {
     const sub = AppState.addEventListener('change', state => { if (state === 'active') runSync(true) })
     return () => sub.remove()
   }, [runSync])
 
-  // A few seconds after the last edit, send what changed
   useEffect(() => {
     if (!token) return
     const t = setTimeout(() => runSync(false), 3000)

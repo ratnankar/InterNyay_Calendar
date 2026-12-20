@@ -32,7 +32,6 @@ interface Props {
   leaveCourts?: string[]
   defaultCourt?: string
   selectedCourt: string[]
-  // The courts set in the web app profile: they lead the day's list when no court is picked in the app
   preferredCourts?: string[]
   colourOf: (court: string) => string
   onNote: (e: HearingEntry, startNew?: boolean) => void
@@ -92,7 +91,6 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
   const focus = useMemo(() => (selectedCourt.length ? selectedCourt : preferredCourts ?? []), [selectedCourt, preferredCourts])
   const [fetched, setFetched] = useState<{ date: string; rows: Record<number, HearingLeave> } | null>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
-  // Court chip at the top of the day (null = All). It only narrows the list of this sheet
   const [fCourt, setFCourt] = useState<string | null>(null)
   const slide = useSlideIn(date ? Math.round(parseKey(date).getTime() / 86400000) : 0, 0.3)
 
@@ -103,7 +101,6 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
 
   const leave = fetched && fetched.date === date && entries.length > 0 ? fetched.rows : NO_LEAVE
 
-  // Opening the sheet cascades the cards in. Stepping to the next day already slides the list, so the cards just show
   const [shownDate, setShownDate] = useState<string | null>(null)
   const stepping = !!date && !!shownDate && shownDate !== date
   useEffect(() => {
@@ -120,7 +117,6 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
     return () => { live = false }
   }, [token, date, entries.length])
 
-  // One stable object per entry (a new one on every redraw would defeat the memoised cards)
   const leaveByKey = useMemo(() => {
     const m = new Map<string, HearingLeave | undefined>()
     entries.forEach(e => {
@@ -133,7 +129,6 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
   }, [entries, leave, judgeLeaves])
   const leaveOf = (e: HearingEntry) => leaveByKey.get(e.key)
 
-  // A chip chosen on another day that this day does not have counts as All
   const court = fCourt && entries.some(e => e.court === fCourt) ? fCourt : null
 
   const shown = useMemo(() => (court ? entries.filter(e => e.court === court) : entries), [entries, court])
@@ -154,8 +149,6 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
   const mineGroups = useMemo(() => groupOf(mine), [mine])
   const otherGroups = useMemo(() => groupOf(others), [others])
 
-  // The first cards mount with the sheet; the rest follow once the slide-in has finished, so a busy day
-  // does not build dozens of cards while the sheet is still moving
   const [full, setFull] = useState(false)
   if (!date && full) setFull(false)
   useEffect(() => {
@@ -193,7 +186,7 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
             {entries.length > 0 ? (
               <DayFilters
                 entries={entries} colourOf={colourOf}
-                court={court}
+                court={court} preferred={preferredCourts}
                 onCourt={v => { animateLayout(); setFCourt(v) }}
               />
             ) : null}
@@ -223,7 +216,7 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
               if (!part.length) return null
               return (
               <View key={court}>
-                <SectionHeader colour={colourOf(court)} label={focus.length ? `Other court: ${court}` : court} count={list.length} />
+                <SectionHeader colour={colourOf(court)} label={court} count={list.length} />
                 {part.map(e => (
                   <Reveal key={e.key} delay={next()} skip={stepping}>
                     <HearingCard entry={e} colour={colourOf(e.court)} leave={leaveOf(e)} hideCourt onNote={onNote} />

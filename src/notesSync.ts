@@ -1,10 +1,6 @@
 import * as api from './api'
 import { Note } from './types'
 
-// Keeps the notes on the phone and on the InterNyay server the same. The phone stays the working copy
-// (notes open and save at once, also offline); the server copy lets them follow the user to a new phone.
-// The newest edit (updatedAt) wins. A deleted note stays as a small marker (deleted: true) until the server has it.
-
 export const tombstone = (n: Note, at: number): Note => ({ id: n.id, title: '', body: '', caseId: null, caseTitle: null, createdAt: n.createdAt, updatedAt: at, deleted: true, synced: n.synced })
 
 const fromServer = (s: api.ServerNote): Note => s.deleted
@@ -14,24 +10,18 @@ const fromServer = (s: api.ServerNote): Note => s.deleted
       caseId: s.caseId ?? null, caseTitle: s.caseTitle ?? null, createdAt: s.createdAt, updatedAt: s.updatedAt, synced: s.updatedAt,
     }
 
-// A note that still has to be sent. An empty note is not sent (the app drops it)
 export const isDirty = (n: Note) => n.synced !== n.updatedAt && !!(n.deleted || n.title || n.body || n.ink)
 
-// Combine what the phone has with what the server has. The result is the new local list
 function merge(local: Note[], server: api.ServerNote[]): Note[] {
   const out = new Map(local.map(n => [n.id, n]))
   for (const s of server) {
     const mine = out.get(s.id)
     if (!mine || s.updatedAt > mine.updatedAt) out.set(s.id, fromServer(s))
     else if (s.updatedAt === mine.updatedAt) out.set(s.id, { ...mine, synced: s.updatedAt })
-    // else: the phone has the newer edit, it is sent next
   }
-  // A deletion the server has already seen is not needed on the phone any more
   return [...out.values()].filter(n => !(n.deleted && n.synced === n.updatedAt))
 }
 
-// Apply the result of a sync round to the list as it is now. A note the user touched while the round was running
-// is kept as it is (it is sent in the next round); the others take the synced version
 export function reconcile(current: Note[], snapshot: Note[], result: Note[]): Note[] {
   const snap = new Map(snapshot.map(n => [n.id, n]))
   const res = new Map(result.map(n => [n.id, n]))
@@ -50,8 +40,6 @@ export function reconcile(current: Note[], snapshot: Note[], result: Note[]): No
 
 interface PushResult { notes: Note[]; failed: boolean }
 
-// Send every changed note and every deletion. The server answers with what it stores; if that is newer
-// (another phone edited it later), the phone takes the server's copy
 async function push(token: string, list: Note[], isCurrent: () => boolean): Promise<PushResult> {
   let notes = list
   let failed = false
@@ -64,7 +52,6 @@ async function push(token: string, list: Note[], isCurrent: () => boolean): Prom
       notes = notes.map(x => (x.id === n.id ? next : x))
     } catch (e) {
       failed = true
-      // A refusal of this one note (too large, limit reached) must not block the others; a network error ends the round
       const status = api.errorStatus(e)
       if (!(status !== undefined && status >= 400 && status < 500 && status !== 401 && status !== 409 && status !== 429)) break
     }

@@ -8,13 +8,11 @@ import Icon, { IconName } from './Icon'
 interface Props {
   open: boolean
   name?: IconName
-  // How far the arrow turns when open: a down arrow flips (180), a right arrow points down (90)
   openDeg?: number
   size?: number
   color?: string
 }
 
-// The one arrow used by every expandable part, so they all turn the same way at the same speed
 export default function Chevron({ open, name = 'chevronDown', openDeg = 180, size = 16, color }: Props) {
   const reduce = useReduceMotion()
   const turn = useAnimatedValue(open ? 1 : 0)

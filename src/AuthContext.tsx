@@ -27,11 +27,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     const uid = current.current?.user.id
-    // Marked at once (the state only changes on the next render), so a 401 that arrives right now sees "signed out"
     current.current = null
     setSession(null)
     await clearSession()
-    // The hearings saved for offline use must not stay on the phone after signing out
     if (uid !== undefined) clearHearingCache(uid)
     googleSignOut()
   }, [])
@@ -43,8 +41,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     api.setUnauthorizedHandler(() => {
-      // Several requests fail together when the session ends; only the first one signs out, and a late answer
-      // that arrives after the user signed out by hand must not put a notice on the sign-in screen
       if (!current.current) return
       setNotice('Your session has ended. Please sign in again.')
       signOut()

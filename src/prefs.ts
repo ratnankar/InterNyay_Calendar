@@ -1,8 +1,5 @@
 import { DEFAULT_SETTINGS, normalizeSettings, Settings } from './settings'
 
-// Everything the user sets in the app that should follow the account to a new phone.
-// updatedAt is when it last changed (epoch milliseconds); the newest copy, phone or server, wins.
-
 export type CourtColours = Record<string, string>
 
 export interface Prefs {
@@ -14,7 +11,6 @@ export interface Prefs {
 
 export const DEFAULT_PREFS: Prefs = { colours: {}, courtFilter: [], settings: DEFAULT_SETTINGS, updatedAt: 0 }
 
-// What is sent to the server (the timestamp travels beside it)
 interface PrefsData { colours: CourtColours; courtFilter: string[]; settings: Settings }
 
 export const toData = (p: Prefs): PrefsData => ({ colours: p.colours, courtFilter: p.courtFilter, settings: p.settings })

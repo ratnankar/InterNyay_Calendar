@@ -3,7 +3,6 @@ import { Animated, Easing, StyleProp, StyleSheet, ViewStyle } from 'react-native
 import { native, useReduceMotion } from '../motion'
 import { theme, makeStyles } from '../theme'
 
-// All placeholders on screen share one pulse, so they breathe together and only one animation runs
 const pulse = new Animated.Value(0.55)
 let users = 0
 let loop: Animated.CompositeAnimation | null = null

@@ -69,7 +69,6 @@ interface SearchProps {
   label: string
 }
 
-// The search box above the leave lists (judge name, court, district or reason)
 export function LeaveSearch({ value, onChange, placeholder, label }: SearchProps) {
   const s = useS()
   return (
@@ -106,8 +105,6 @@ const LeaveRow = memo(function LeaveRow({ leave: l, cases, index, instant }: Lea
   )
 })
 
-// instant: rows appear at once without the slide-in (used when the list is replaced by another day, where
-// animating dozens of rows is what made changing the date feel slow)
 export function LeaveRows({ items, instant = false }: { items: LeaveItem[]; instant?: boolean }) {
   return (
     <>

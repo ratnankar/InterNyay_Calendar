@@ -7,7 +7,6 @@ interface Props {
   children: React.ReactNode
   variant?: 'rise' | 'pop' | 'fade'
   delay?: number
-  // Show at once without animating (used when a list is replaced by another motion, such as stepping to the next day)
   skip?: boolean
   style?: StyleProp<ViewStyle>
 }
@@ -15,8 +14,6 @@ interface Props {
 export default function Reveal({ children, variant = 'rise', delay = 0, skip = false, style }: Props) {
   const reduce = useReduceMotion()
   const progress = useAnimatedValue(skip ? 1 : 0)
-  // Plays once when it first appears. Later changes of delay or variant (a list that re-sorts or filters)
-  // must not stop it half way and start it again, which showed as a stutter
   const first = useRef({ delay, variant, skip })
 
   useEffect(() => {
