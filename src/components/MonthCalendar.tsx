@@ -1,7 +1,7 @@
 import React, { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { Animated, Easing, Pressable, RefreshControlProps, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
-import { dateKey, MONTHS, monthOffset, sundayColumn, todayKey, weekdayNames } from '../dates'
+import { dateKey, MONTHS, monthOffset, todayKey, weekdayNames } from '../dates'
 import { useAnimatedValue } from '../hooks'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Reanimated from 'react-native-reanimated'
@@ -47,7 +47,7 @@ interface CellProps {
   startOfMonth: boolean
   inMonth: boolean
   isToday: boolean
-  sunday: boolean
+
   isSelected: boolean
   chips: Chip[]
   capacity: number
@@ -57,7 +57,7 @@ interface CellProps {
   onSelect: (key: string) => void
 }
 
-const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, sunday, isSelected, chips, capacity, roomy, chipH, flashId, onSelect }: CellProps) {
+const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, isSelected, chips, capacity, roomy, chipH, flashId, onSelect }: CellProps) {
   const s = useS()
   const reduce = useReduceMotion()
   const pop = useAnimatedValue(0)
@@ -79,10 +79,10 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
       style={s.cell}
     >
       {(state) => (
-      <Animated.View style={[s.tile, sunday && s.tileSunday, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
+      <Animated.View style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
       {flashId !== undefined ? <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} /> : null}
       <View style={[s.num, isSelected && !isToday && s.numSelected, isToday && s.numToday]}>
-        <Text style={[s.numText, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday, sunday && !isToday && !isSelected && s.numTextSunday]}>
+        <Text style={[s.numText, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday]}>
           {startOfMonth ? `${day} ${monthName.slice(0, 3)}` : day}
         </Text>
       </View>
@@ -171,7 +171,6 @@ const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, 
               startOfMonth={c.date.getDate() === 1}
               inMonth={c.date.getMonth() === month}
               isToday={c.key === today}
-              sunday={c.date.getDay() === 0}
               isSelected={c.key === selected}
               chips={c.chips}
               capacity={capacity}
@@ -226,7 +225,7 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
               <View key={c.n} style={[s.headSlot, { width, left: pager.place(c.n) }]}>
                 {names.map((l, i) => (
                   <View key={i} style={s.weekdayCell}>
-                    <Text style={[s.weekday, roomy && s.weekdayRoomy, i === sundayColumn() && s.weekdaySunday]}>{l}</Text>
+                    <Text style={[s.weekday, roomy && s.weekdayRoomy]}>{l}</Text>
                   </View>
                 ))}
               </View>
@@ -272,15 +271,12 @@ const useS = makeStyles(() => StyleSheet.create({
   headSlot: { position: 'absolute', top: 0, bottom: 0, flexDirection: 'row' },
   weekdayCell: { width: `${100 / 7}%`, height: '100%', alignItems: 'center', justifyContent: 'center' },
   weekday: { textAlign: 'center', ...font.dayName, fontWeight: '500', color: withAlpha(theme.ink, 0.82) },
-  weekdaySunday: { color: theme.sunday, fontWeight: '700' },
-  numTextSunday: { color: theme.sunday },
   weekdayRoomy: { ...font.dayName },
   week: { flexDirection: 'row' },
   cell: { width: `${100 / 7}%`, height: '100%', padding: 1.5 },
   tile: { flex: 1, alignItems: 'stretch', paddingTop: 5, borderRadius: 6, backgroundColor: theme.card },
   cellHover: { backgroundColor: theme.hoverSoft },
   cellPressed: { backgroundColor: theme.hover },
-  tileSunday: { backgroundColor: withAlpha(theme.sunday, 0.13) },
   tileSelected: { backgroundColor: theme.blueSoft, borderWidth: 1.5, borderColor: theme.brand },
   flash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 6, backgroundColor: withAlpha(theme.brand, 0.28) },
   num: { alignSelf: 'center', minWidth: 24, height: 24, paddingHorizontal: 5, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },

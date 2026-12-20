@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../ui'
-import { dateKey, MONTHS, monthOffset, parseKey, sundayColumn, todayKey, weekdayLetters } from '../dates'
+import { dateKey, MONTHS, monthOffset, parseKey, todayKey, weekdayLetters } from '../dates'
 import { inCourts } from '../hearings'
 import { GestureDetector } from 'react-native-gesture-handler'
 import Reanimated from 'react-native-reanimated'
@@ -46,7 +46,7 @@ export default function MiniMonth({ base, selected, byDate, holidayByDate, court
       </View>
       <Reanimated.View style={pager.style}>
         <View style={s.row}>
-          {weekdayLetters().map((l, i) => <Text key={i} style={[s.letter, i === sundayColumn() && s.letterSunday]}>{l}</Text>)}
+          {weekdayLetters().map((l, i) => <Text key={i} style={[s.letter]}>{l}</Text>)}
         </View>
         {Array.from({ length: rows }, (_, w) => (
           <View key={w} style={s.row}>
@@ -60,7 +60,7 @@ export default function MiniMonth({ base, selected, byDate, holidayByDate, court
               return (
                 <Pressable key={key} onPress={() => onPick(key)} accessibilityRole="button" accessibilityLabel={`${date.getDate()} ${MONTHS[date.getMonth()]}${holiday ? `, holiday: ${holiday.label}` : ''}`} style={s.cell}>
                   <View style={[s.num, isSel && !isToday && s.numSel, isToday && s.numToday]}>
-                    <Text style={[s.numText, !inMonth && s.numOut, date.getDay() === 0 && inMonth && s.numSunday, isSel && !isToday && s.numTextSel, isToday && s.numTextToday]}>{date.getDate()}</Text>
+                    <Text style={[s.numText, !inMonth && s.numOut, isSel && !isToday && s.numTextSel, isToday && s.numTextToday]}>{date.getDate()}</Text>
                   </View>
                   <View style={s.dots}>
                     <View style={[s.dot, has(key) && (isToday ? s.dotOnToday : s.dotOn)]} />
@@ -95,8 +95,6 @@ const useS = makeStyles(() => StyleSheet.create({
   numSel: { backgroundColor: theme.blueSoft },
   numText: { ...font.caption, fontVariant: font.digits, fontWeight: '400', color: theme.ink },
   numOut: { color: theme.faint },
-  numSunday: { color: theme.sunday },
-  letterSunday: { color: theme.sunday },
   numTextToday: { color: theme.onBrandFill, fontWeight: '500' },
   numTextSel: { color: theme.brand, fontWeight: '500' },
   dots: { flexDirection: 'row', alignItems: 'center', gap: 3, height: 5 },

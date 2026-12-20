@@ -129,8 +129,11 @@ export const MONTH_SPAN = 1000
 
 const MONTH_SLIDE = 820
 const MONTH_EASE = UIEasing.bezier(0.3, 0.7, 0.2, 1)
-// Starts gently (no jump in speed when the finger lifts), then settles slowly.
-const MONTH_RELEASE = UIEasing.bezier(0.4, 0.2, 0.2, 1)
+// Release animation: ease-out quad, so it begins at the finger's speed and then slows to a stop.
+const RELEASE_EASE = UIEasing.out(UIEasing.quad)
+const RELEASE_MIN_SPEED = 350 // px/s floor, so a very slow release still finishes
+const RELEASE_MIN_MS = 220
+const RELEASE_MAX_MS = 1200
 
 export function useMonthSlider(order: number, width: number, onStep: (delta: number) => void, onUp?: () => void, distance = 48) {
   const reduce = useReduceMotion()
@@ -161,7 +164,11 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
       const dx = e.translationX
       const commit = success && (Math.abs(dx) >= distance || (Math.abs(e.velocityX) > 350 && Math.abs(dx) > 16))
       if (!commit) {
-        x.set(withTiming(home.get(), { duration: 380, easing: MONTH_RELEASE }))
+        // Glide back at the speed the finger was moving, not at a fixed fast pace.
+        const back = Math.abs(x.get() - home.get())
+        const v = Math.max(RELEASE_MIN_SPEED, Math.abs(e.velocityX))
+        const ms = Math.max(RELEASE_MIN_MS, Math.min(RELEASE_MAX_MS, Math.round((2 * back / v) * 1000)))
+        x.set(withTiming(home.get(), { duration: ms, easing: RELEASE_EASE }))
         return
       }
       const dir = dx < 0 ? 1 : -1
@@ -169,10 +176,15 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
       if (!reduce && width > 0) {
         home.set(home.get() - dir * width)
         swiped.set(true)
-        const remaining = Math.max(0, width - Math.abs(dx))
-        const ms = Math.round(500 + (remaining / width) * 500)
+        // Carry on at the finger's own release speed. An ease-out quad starts at
+        // twice the average speed, so duration = 2 * distance / velocity makes the
+        // first frame after release move exactly as fast as the finger was moving.
+        const remaining = Math.abs(home.get() - x.get())
+        const along = Math.max(0, -dir * e.velocityX)
+        const v = Math.max(RELEASE_MIN_SPEED, along)
+        const ms = Math.max(RELEASE_MIN_MS, Math.min(RELEASE_MAX_MS, Math.round((2 * remaining / v) * 1000)))
         pending.set(pending.get() + dir)
-        x.set(withTiming(home.get(), { duration: ms, easing: MONTH_RELEASE }, () => {
+        x.set(withTiming(home.get(), { duration: ms, easing: RELEASE_EASE }, () => {
           const d = pending.get()
           if (d !== 0) { pending.set(0); scheduleOnRN(onStep, d) }
         }))
