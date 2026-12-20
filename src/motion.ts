@@ -9,7 +9,7 @@ import { useAnimatedValue } from './hooks'
 export const native = Platform.OS !== 'web'
 
 // One knob for the whole app: 1 = original speed, higher = slower.
-export const SLOW = 1.6
+export const SLOW = 1
 export const slow = (ms: number) => Math.round(ms * SLOW)
 
 export const duration = { fast: slow(260), base: slow(480), slow: slow(760) }
@@ -131,9 +131,9 @@ const MONTH_SLIDE = 820
 const MONTH_EASE = UIEasing.bezier(0.3, 0.7, 0.2, 1)
 // Release animation: ease-out quad, so it begins at the finger's speed and then slows to a stop.
 const RELEASE_EASE = UIEasing.out(UIEasing.quad)
-const RELEASE_MIN_SPEED = 350 // px/s floor, so a very slow release still finishes
-const RELEASE_MIN_MS = 220
-const RELEASE_MAX_MS = 1200
+const RELEASE_MIN_SPEED = 120 // px/s floor, so a very slow release still finishes
+const RELEASE_MIN_MS = 200
+const RELEASE_MAX_MS = 1600
 
 export function useMonthSlider(order: number, width: number, onStep: (delta: number) => void, onUp?: () => void, distance = 48) {
   const reduce = useReduceMotion()

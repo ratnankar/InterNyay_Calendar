@@ -68,6 +68,9 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
     run.start()
     return () => run.stop()
   }, [flashId, reduce, pop])
+  // Only the one flashing cell needs an animated wrapper; the other ~120 stay plain Views,
+  // so a month change doesn't build native animated nodes for every day.
+  const Tile: any = flashId !== undefined ? Animated.View : View
   const overflow = chips.length > capacity
   const visible = overflow ? chips.slice(0, Math.max(1, capacity - 1)) : chips
   const hidden = chips.length - visible.length
@@ -79,7 +82,7 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
       style={s.cell}
     >
       {(state) => (
-      <Animated.View style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
+      <Tile style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, flashId !== undefined ? { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] } : null]}>
       {flashId !== undefined ? <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} /> : null}
       <View style={[s.num, isSelected && !isToday && s.numSelected, isToday && s.numToday]}>
         <Text style={[s.numText, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday]}>
@@ -98,7 +101,7 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
         )
       })}
       {hidden > 0 ? <Text style={s.more}>{hidden} more</Text> : null}
-      </Animated.View>
+      </Tile>
       )}
     </Pressable>
   )
