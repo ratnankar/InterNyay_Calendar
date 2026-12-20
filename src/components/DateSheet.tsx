@@ -32,6 +32,8 @@ interface Props {
   leaveCourts?: string[]
   defaultCourt?: string
   selectedCourt: string[]
+  // The courts set in the web app profile: they lead the day's list when no court is picked in the app
+  preferredCourts?: string[]
   colourOf: (court: string) => string
   onNote: (e: HearingEntry, startNew?: boolean) => void
   onClose: () => void
@@ -85,8 +87,9 @@ function DayLeaveBar({ date, open, onOpenChange, entries, leaves, courts, defaul
 
 const NO_LEAVE: Record<number, HearingLeave> = {}
 
-export default function DateSheet({ token, date, entries, holiday, noHearing, judgeLeaves, courts, leaveCourts, defaultCourt, selectedCourt, colourOf, onNote, onClose, onStep }: Props) {
+export default function DateSheet({ token, date, entries, holiday, noHearing, judgeLeaves, courts, leaveCourts, defaultCourt, selectedCourt, preferredCourts, colourOf, onNote, onClose, onStep }: Props) {
   const s = useS()
+  const focus = useMemo(() => (selectedCourt.length ? selectedCourt : preferredCourts ?? []), [selectedCourt, preferredCourts])
   const [fetched, setFetched] = useState<{ date: string; rows: Record<number, HearingLeave> } | null>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
   // Court chip at the top of the day (null = All). It only narrows the list of this sheet
@@ -136,12 +139,12 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
   const shown = useMemo(() => (court ? entries.filter(e => e.court === court) : entries), [entries, court])
 
   const { mine, others } = useMemo(() => {
-    if (selectedCourt.length === 0) return { mine: [] as HearingEntry[], others: shown }
+    if (focus.length === 0) return { mine: [] as HearingEntry[], others: shown }
     return {
-      mine: shown.filter(e => selectedCourt.includes(e.court)),
-      others: shown.filter(e => !selectedCourt.includes(e.court)),
+      mine: shown.filter(e => focus.includes(e.court)),
+      others: shown.filter(e => !focus.includes(e.court)),
     }
-  }, [shown, selectedCourt])
+  }, [shown, focus])
 
   const groupOf = (list: HearingEntry[]) => {
     const g = new Map<string, HearingEntry[]>()
@@ -177,6 +180,7 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
         subtitle={countLabel(shown)}
         badge={date ? relativeLabel(date) || undefined : undefined}
         onClose={onClose}
+        refresh
         onPrev={() => onStep(-1)}
         onNext={() => onStep(1)}
       />
@@ -195,7 +199,7 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
             ) : null}
             {entries.length > 0 && shown.length === 0 ? <Text style={s.empty}>No hearings match these filters.</Text> : null}
 
-            {selectedCourt.length > 0 ? mineGroups.map(([court, list]) => {
+            {focus.length > 0 ? mineGroups.map(([court, list]) => {
               const part = take(list)
               if (!part.length) return null
               return (
@@ -210,8 +214,8 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
               )
             }) : null}
 
-            {selectedCourt.length > 0 && mine.length === 0 && shown.length > 0 ? (
-              <Text style={s.note}>{noCourtSelected(selectedCourt) ? 'No court is selected.' : `No hearing or application in ${selectedCourt.length === 1 ? selectedCourt[0] : 'the selected courts'} on this date.`}</Text>
+            {focus.length > 0 && mine.length === 0 && shown.length > 0 ? (
+              <Text style={s.note}>{noCourtSelected(focus) ? 'No court is selected.' : `No hearing or application in ${focus.length === 1 ? focus[0] : 'the selected courts'} on this date.`}</Text>
             ) : null}
 
             {otherGroups.map(([court, list]) => {
@@ -219,7 +223,7 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
               if (!part.length) return null
               return (
               <View key={court}>
-                <SectionHeader colour={colourOf(court)} label={selectedCourt.length ? `Other court: ${court}` : court} count={list.length} />
+                <SectionHeader colour={colourOf(court)} label={focus.length ? `Other court: ${court}` : court} count={list.length} />
                 {part.map(e => (
                   <Reveal key={e.key} delay={next()} skip={stepping}>
                     <HearingCard entry={e} colour={colourOf(e.court)} leave={leaveOf(e)} hideCourt onNote={onNote} />

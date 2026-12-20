@@ -10,6 +10,8 @@ import { CourtPreferences, HearingEntry, Holiday, JudgeLeave, MiscApplication } 
 // Hearings are refreshed quietly when the app comes back to the front, at most this often
 const FOREGROUND_REFRESH_MS = 3 * 60 * 1000
 
+const MIN_SPINNER_MS = 700
+
 const savedLabel = (ts: number) => {
   const d = new Date(ts)
   return `${shortDate(dateKey(d))}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`
@@ -50,6 +52,7 @@ export function useHearingData(token: string, userId?: number | string) {
       setError('')
       setNotice('')
     }
+    const started = Date.now()
     const today = todayKey()
     const keep = !DEMO && userId !== undefined
     try {
@@ -106,6 +109,12 @@ export function useHearingData(token: string, userId?: number | string) {
     } finally {
       if (!silent) {
         setLoading(false)
+        // A pull that fails at once (offline) would set true and false in one render, and the phone's native
+        // spinner, never told, would turn for ever. Keep it up briefly so it always sees true, then false
+        if (pull) {
+          const left = MIN_SPINNER_MS - (Date.now() - started)
+          if (left > 0) await new Promise(r => setTimeout(r, left))
+        }
         setRefreshing(false)
       }
     }
@@ -116,7 +125,7 @@ export function useHearingData(token: string, userId?: number | string) {
       // Someone pulled to refresh while a load is already running: show the spinner until that one is done
       if (pull && !silent) {
         setRefreshing(true)
-        inFlight.current.finally(() => setRefreshing(false))
+        inFlight.current.finally(() => setTimeout(() => setRefreshing(false), 300))
       }
       return inFlight.current
     }

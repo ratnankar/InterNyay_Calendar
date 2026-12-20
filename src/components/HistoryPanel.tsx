@@ -6,6 +6,7 @@ import { HistoryItem } from '../types'
 import { font, makeStyles, theme } from '../theme'
 import Expand from './Expand'
 import Chevron from './Chevron'
+import RefreshButton from './RefreshButton'
 import Tappable from './Tappable'
 
 interface Props {
@@ -28,6 +29,7 @@ export default function HistoryPanel({ items, next, showNext = true, current, de
           <Chevron open={open} name="chevronRight" openDeg={90} size={18} color={theme.muted} />
           <Text style={s.toggleText}>Hearing History{items.length > 0 ? ` (${items.length})` : ''}</Text>
         </Tappable>
+        <RefreshButton label="Refresh hearing history" size={32} />
         {showNext ? (
           <View style={s.next}>
             <Text style={s.nextLabel}>Next Hearing</Text>
@@ -59,7 +61,7 @@ export default function HistoryPanel({ items, next, showNext = true, current, de
 const useS = makeStyles(() => StyleSheet.create({
   wrap: { marginTop: 10 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', columnGap: 12 },
-  toggle: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6 },
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingVertical: 6, marginRight: 'auto' },
   toggleText: { ...font.small, fontWeight: '700', color: theme.muted },
   next: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
   nextLabel: { ...font.caption, color: theme.muted },

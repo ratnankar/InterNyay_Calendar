@@ -6,6 +6,7 @@ import { Text } from '../ui'
 import { font, makeStyles, radius, theme } from '../theme'
 import { useLayout } from '../layout'
 import IconButton from './IconButton'
+import RefreshButton from './RefreshButton'
 
 interface Props {
   title: string
@@ -14,9 +15,10 @@ interface Props {
   onClose: () => void
   onPrev?: () => void
   onNext?: () => void
+  refresh?: boolean
 }
 
-export default function SheetHeader({ title, subtitle, badge, onClose, onPrev, onNext }: Props) {
+export default function SheetHeader({ title, subtitle, badge, onClose, onPrev, onNext, refresh }: Props) {
   const s = useS()
   const { dialog } = useLayout()
   const drag = useContext(SheetDragContext)
@@ -33,6 +35,7 @@ export default function SheetHeader({ title, subtitle, badge, onClose, onPrev, o
             </View>
           ) : null}
         </View>
+        {refresh ? <RefreshButton label="Refresh case list" /> : null}
         {onPrev ? <IconButton icon="chevronLeft" label="Previous day" tone="plain" size={36} onPress={onPrev} /> : null}
         {onNext ? <IconButton icon="chevronRight" label="Next day" tone="plain" size={36} onPress={onNext} /> : null}
         <IconButton icon="close" label="Close" tone="plain" onPress={onClose} />

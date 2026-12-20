@@ -17,6 +17,7 @@ import MonthStrip from '../components/MonthStrip'
 import NotepadSheet, { NoteCase } from '../components/NotepadSheet'
 import NavPanel, { toggleCourt } from '../components/NavPanel'
 import Reveal from '../components/Reveal'
+import { RefreshContext } from '../RefreshContext'
 import SearchScreen from '../components/SearchScreen'
 import SettingsSheet from '../components/SettingsSheet'
 import Skeleton from '../components/Skeleton'
@@ -153,6 +154,7 @@ export default function HomeScreen({ token }: { token: string }) {
   const refresh = () => { clearListNos(); reload(); loadMe() }
   const getRefresh = useLatest(refresh)
   const stableRefresh = useCallback(() => getRefresh()(), [getRefresh])
+  const refreshValue = useMemo(() => ({ refresh: stableRefresh, refreshing }), [stableRefresh, refreshing])
   const selectDate = useCallback((d: string) => { homeDay.current = parseKey(d).getDate(); setPicked(d); setAnchor(d); setSheetDate(d) }, [])
   const swipeUp = useCallback(() => setLeaveOpen(true), [])
   // The side calendar: show the same date in the main calendar (highlighted, with a pop) without opening the date sheet
@@ -252,6 +254,7 @@ export default function HomeScreen({ token }: { token: string }) {
   )
 
   return (
+    <RefreshContext.Provider value={refreshValue}>
     <SafeAreaView style={[s.root, docked && s.rootDocked]} edges={['top', 'bottom', 'left', 'right']}>
       <View style={s.shell}>
         {docked ? <View style={{ width: dockWidth }}>{panel}</View> : null}
@@ -350,7 +353,7 @@ export default function HomeScreen({ token }: { token: string }) {
         entries={sheetDate ? byDate.get(sheetDate) || [] : []}
         holiday={sheetDate ? holidayByDate.get(sheetDate) : undefined}
         noHearing={sheetDate ? noHearing.has(sheetDate) : false}
-        judgeLeaves={judgeLeaves} courts={sortedCourts} leaveCourts={leaveCourts} defaultCourt={preferredCourts[0]} selectedCourt={court} colourOf={colourOf} onNote={openCaseNotes} onClose={() => setSheetDate(null)} onStep={stepSheetDay}
+        judgeLeaves={judgeLeaves} courts={sortedCourts} leaveCourts={leaveCourts} defaultCourt={preferredCourts[0]} selectedCourt={court} preferredCourts={preferredCourts} colourOf={colourOf} onNote={openCaseNotes} onClose={() => setSheetDate(null)} onStep={stepSheetDay}
       />
       </ErrorBoundary>
       <ErrorBoundary fallback={null} resetKey={settingsOpen} onError={() => setSettingsOpen(false)}>
@@ -368,6 +371,7 @@ export default function HomeScreen({ token }: { token: string }) {
         onCancel={() => setSignOutOpen(false)} onConfirm={() => { setSignOutOpen(false); signOut() }}
       />
     </SafeAreaView>
+    </RefreshContext.Provider>
   )
 }
 
