@@ -28,7 +28,7 @@ export default function Reveal({ children, variant = 'rise', delay = 0, skip = f
     const run = Animated.timing(progress, {
       toValue: 1,
       delay: wait,
-      duration: first.current.variant === 'pop' ? 170 : duration.base,
+      duration: first.current.variant === 'pop' ? 250 : duration.base,
       easing: ease.standard,
       useNativeDriver: native,
     })

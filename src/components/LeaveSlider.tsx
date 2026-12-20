@@ -27,7 +27,7 @@ const singleCourt = (selected: string[]) => {
 }
 
 // The panel comes to rest without bouncing past its end
-const SETTLE = { duration: 300, dampingRatio: 1, overshootClamping: true }
+const SETTLE = { duration: 560, dampingRatio: 1, overshootClamping: true }
 
 const panelHeightOf = (zone: number) => Math.max(MIN_PANEL, Math.min(MAX_PANEL, Math.round(zone * 0.8)))
 

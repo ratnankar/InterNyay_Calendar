@@ -69,7 +69,7 @@ export default function Sheet({ visible, onClose, children, background }: Props)
       if (!allowed.get()) return
       const dy = from.get() + e.translationY
       const close = success && (dy > CLOSE_DISTANCE || (e.velocityY > CLOSE_VELOCITY && dy > 20))
-      const spring = { duration: 300, dampingRatio: 1, velocity: e.velocityY, overshootClamping: true }
+      const spring = { duration: 560, dampingRatio: 1, velocity: e.velocityY, overshootClamping: true }
       if (close) scheduleOnRN(commit)
       const settled = (finished?: boolean) => {
         'worklet'

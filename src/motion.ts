@@ -8,7 +8,7 @@ import { useAnimatedValue } from './hooks'
 
 export const native = Platform.OS !== 'web'
 
-export const duration = { fast: 140, base: 240, slow: 420 }
+export const duration = { fast: 260, base: 480, slow: 760 }
 
 // One set of curves for the whole app, so every surface accelerates and settles the same way
 export const ease = {
@@ -74,6 +74,7 @@ export function useSlideIn(order: number, fadeFrom = 0.3) {
 
 const UI_OUT = UIEasing.bezier(0.2, 0, 0, 1)
 
+
 // Small month swiping: the month follows the finger, fades out when released, then the next one slides in.
 // The finger and the animation both run on the UI thread.
 export function useFadePager(order: number, onStep: (delta: number) => void, distance = 48) {
@@ -105,8 +106,8 @@ export function useFadePager(order: number, onStep: (delta: number) => void, dis
       scheduleOnRN(tickHaptic)
       if (reduce) { scheduleOnRN(onStep, dir); return }
       swiped.set(true)
-      fade.set(withTiming(0, { duration: 110 }))
-      x.set(withTiming(-dir * reach, { duration: 110, easing: UI_OUT }, finished => {
+      fade.set(withTiming(0, { duration: 180 }))
+      x.set(withTiming(-dir * reach, { duration: 180, easing: UI_OUT }, finished => {
         if (finished) scheduleOnRN(onStep, dir)
       }))
     })
@@ -131,8 +132,8 @@ export function useFadePager(order: number, onStep: (delta: number) => void, dis
 export const MONTH_SPAN = 1000
 
 // A full-width month slide takes this long, a short finish takes less
-const MONTH_SLIDE = 400
-const MONTH_MIN = 280
+const MONTH_SLIDE = 820
+const MONTH_MIN = 600
 // Starts at the speed of the finger and eases to a stop
 const MONTH_EASE = UIEasing.bezier(0.3, 0.7, 0.2, 1)
 
@@ -150,6 +151,9 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
   // Where the strip belongs, kept on the UI thread so a quick second swipe starts from the right month
   const home = useSharedValue(rest)
   const swiped = useSharedValue(false)
+  // Months swiped but not yet reported to React. The state change waits until the slide has stopped, so the
+  // re-render and view mounting never land in the middle of the animation
+  const pending = useSharedValue(0)
   const lastBase = useRef(base)
   const last = useRef(order)
   const lastWidth = useRef(width)
@@ -157,7 +161,11 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
   const sideways = Gesture.Pan()
     .activeOffsetX([-8, 8])
     .failOffsetY([-12, 12])
-    .onStart(() => { cancelAnimation(x) })
+    .onStart(() => {
+      cancelAnimation(x)
+      // A new swipe while the last one is still sliding: let React catch up first
+      if (pending.get() !== 0) { const d = pending.get(); pending.set(0); scheduleOnRN(onStep, d) }
+    })
     .onUpdate(e => {
       if (!reduce && width > 0) x.set(home.get() + Math.max(-width, Math.min(width, e.translationX)))
     })
@@ -176,8 +184,13 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
         // Finish from wherever the finger let go; a faster flick finishes faster
         const remaining = Math.max(0, width - Math.abs(dx))
         const fast = Math.min(1, Math.abs(e.velocityX) / 2000)
-        const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / width) * MONTH_SLIDE + 130 - fast * 70)))
-        x.set(withTiming(home.get(), { duration: ms, easing: MONTH_EASE }))
+        const ms = Math.round(Math.max(MONTH_MIN, Math.min(MONTH_SLIDE, (remaining / width) * MONTH_SLIDE + 220 - fast * 60)))
+        pending.set(pending.get() + dir)
+        x.set(withTiming(home.get(), { duration: ms, easing: MONTH_EASE }, () => {
+          const d = pending.get()
+          if (d !== 0) { pending.set(0); scheduleOnRN(onStep, d) }
+        }))
+        return
       }
       scheduleOnRN(onStep, dir)
     })

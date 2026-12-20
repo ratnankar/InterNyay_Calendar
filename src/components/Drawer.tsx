@@ -18,8 +18,8 @@ interface Props {
   children: React.ReactNode
 }
 
-const OPEN_MS = 300
-const CLOSE_MS = 210
+const OPEN_MS = 450
+const CLOSE_MS = 320
 const CURVE = Easing.bezier(0.32, 0.72, 0, 1)
 const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1)
 // Keeps the panel's shadow off the screen edge while it is parked outside the screen
@@ -102,7 +102,7 @@ export default function Drawer({ visible, onClose, onClosed, children }: Props) 
       }
       t.set(reduce
         ? withTiming(to, { duration: 0 }, settled)
-        : withSpring(to, { duration: 300, dampingRatio: 1, velocity: e.velocityX / panel, overshootClamping: true }, settled))
+        : withSpring(to, { duration: 560, dampingRatio: 1, velocity: e.velocityX / panel, overshootClamping: true }, settled))
     })
 
   const scrimStyle = useAnimatedStyle(() => ({ opacity: t.get() }))

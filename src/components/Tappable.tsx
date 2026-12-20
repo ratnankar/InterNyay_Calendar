@@ -31,7 +31,7 @@ export default function Tappable({ children, style, containerStyle, pressedScale
 
   const spring = (toValue: number) => {
     if (reduce) return
-    Animated.timing(scale, { toValue, duration: 120, easing: ease.exit, useNativeDriver: native }).start()
+    Animated.timing(scale, { toValue, duration: 170, easing: ease.exit, useNativeDriver: native }).start()
   }
 
   const hoverProps = hoverStyle ? { onHoverIn: () => setHover(true), onHoverOut: () => setHover(false) } : null
