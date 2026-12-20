@@ -87,7 +87,7 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
             {misc ? <View style={s.miscTag}><Text style={s.miscTagText} numberOfLines={1}>Misc. application</Text></View> : null}
             {listNo ? (
               <View style={s.listNo}>
-                <Text style={s.listNoText} numberOfLines={1}>List no. {listNo}</Text>
+                <Text style={s.listNoText}>{`List no. ${listNo}`}</Text>
                 {canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber /> : null}
               </View>
             ) : canLook ? <ListNoRefresh caseId={e.caseId} date={e.date} hasNumber={false} /> : null}
@@ -182,7 +182,9 @@ const useS = makeStyles(() => StyleSheet.create({
   card: { flexDirection: 'row', backgroundColor: theme.card, borderRadius: radius.md, borderWidth: 1.5, borderColor: theme.line, overflow: 'hidden', marginBottom: 12, ...cardShadow },
   bar: { width: 6 },
   body: { flex: 1, padding: 14 },
-  top: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8, flexWrap: 'wrap' },
+  // No wrapping: the row never grows taller. The court-name chip (flexShrink 1) gives up space
+  // first; the Court No. / List no. chips keep their full width.
+  top: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
   chip: { flexShrink: 1, minWidth: 0, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 3, maxWidth: '45%' },
   chipText: { ...font.caption, fontWeight: '700' },
   courtNo: { flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
@@ -191,7 +193,7 @@ const useS = makeStyles(() => StyleSheet.create({
   miscTagText: { ...font.caption, fontWeight: '700', color: theme.ink },
   heard: { marginLeft: 'auto', flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, borderWidth: 1, borderColor: theme.line },
   heardText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.muted },
-  listNo: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
+  listNo: { flexDirection: 'row', alignItems: 'center', gap: 1, flexShrink: 0, flexGrow: 0, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: theme.brandSoft, borderWidth: 1, borderColor: theme.line },
   listNoText: { flexShrink: 0, ...font.caption, fontWeight: '700', color: theme.ink },
   title: { ...font.title, fontWeight: '700', color: theme.ink },
   caseNo: { ...font.small, color: theme.muted, marginTop: 2 },

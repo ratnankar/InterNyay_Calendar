@@ -9,7 +9,7 @@ import { useAnimatedValue } from './hooks'
 export const native = Platform.OS !== 'web'
 
 // One knob for the whole app: 1 = original speed, higher = slower.
-export const SLOW = 1
+export const SLOW = 1.3
 export const slow = (ms: number) => Math.round(ms * SLOW)
 
 export const duration = { fast: slow(260), base: slow(480), slow: slow(760) }
@@ -172,7 +172,6 @@ export function useMonthSlider(order: number, width: number, onStep: (delta: num
         return
       }
       const dir = dx < 0 ? 1 : -1
-      scheduleOnRN(tickHaptic)
       if (!reduce && width > 0) {
         home.set(home.get() - dir * width)
         swiped.set(true)

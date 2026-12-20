@@ -151,13 +151,17 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
     [leaves, chips],
   )
 
+  // The per-judge case matching is the heavy part. While the panel is closed nobody sees it,
+  // so skip it (this also stops it re-running on every calendar month swipe), and let it fill
+  // in just after the panel starts sliding open instead of before.
+  const warm = useDeferredValue(open)
   const rows = useMemo(() => {
-    if (!daily) return []
+    if (!daily || !warm) return []
     return courtLeaves
       .filter(l => !needle || [l.name, l.court, l.district, l.reason].some(v => (v || '').toLowerCase().includes(needle)))
       .map(l => ({ leave: l, cases: entries.filter(e => matchesLeave(l, e)) }))
       .sort((a, b) => b.cases.length - a.cases.length)
-  }, [courtLeaves, entries, daily, needle])
+  }, [courtLeaves, entries, daily, needle, warm])
 
   const pick = setViewDate
 
@@ -196,6 +200,7 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
               <>
                 <LeaveSearch value={query} onChange={setQuery} placeholder="Search judge, court or reason" label="Search judges on leave" />
                 <ScrollView style={s.list} contentContainerStyle={s.listContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+                  {warm ? (<>
                   <Text style={s.summary}>
                     {needle
                       ? `${rows.length} judge${rows.length === 1 ? '' : 's'} match your search on ${label}`
@@ -207,6 +212,7 @@ function LeaveSlider({ open, onOpenChange, date: dateProp, scope = 'month', bott
                     </Text>
                   ) : null}
                   <LeaveRows items={rows} />
+                  </>) : null}
                 </ScrollView>
               </>
             ) : !listReady ? null : (
