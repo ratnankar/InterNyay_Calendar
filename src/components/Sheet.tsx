@@ -46,12 +46,12 @@ export default function Sheet({ visible, onClose, children, background }: Props)
     if (!custom) { if (visible) y.set(0); return }
     if (visible) {
       cancelAnimation(y)
-      y.set(reduce ? 0 : withTiming(0, { duration: slow(520), easing: SLIDE_IN }))
+      y.set(reduce ? 0 : withTiming(0, { duration: slow(380), easing: SLIDE_IN }))
       return
     }
     // Closing: a drag-close has already carried the sheet off screen; otherwise slide it down.
     if (y.get() >= height - 1 || reduce) { setShown(false); y.set(height); return }
-    y.set(withTiming(height, { duration: slow(340), easing: SLIDE_OUT }, finished => {
+    y.set(withTiming(height, { duration: slow(260), easing: SLIDE_OUT }, finished => {
       if (finished) scheduleOnRN(setShown, false)
     }))
   }, [visible, custom, height, reduce, y])

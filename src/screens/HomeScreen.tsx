@@ -1,5 +1,5 @@
 import { compareNames } from '../leave'
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Platform, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useLatest, useOnChange } from '../hooks'
@@ -149,7 +149,19 @@ export default function HomeScreen({ token }: { token: string }) {
   const getRefresh = useLatest(refresh)
   const stableRefresh = useCallback(() => getRefresh()(), [getRefresh])
   const refreshValue = useMemo(() => ({ refresh: stableRefresh, refreshing, refreshCase: reloadCase }), [stableRefresh, refreshing, reloadCase])
-  const selectDate = useCallback((d: string) => { homeDay.current = parseKey(d).getDate(); setPicked(d); setAnchor(d); setSheetDate(d) }, [])
+  // A grey day from the previous / next month opens its sheet but must not move the calendar:
+  // the month only changes when the user swipes or steps inside the sheet.
+  const getAnchor = useLatest(anchor)
+  const selectDate = useCallback((d: string) => {
+    if (d.slice(0, 7) === getAnchor().slice(0, 7)) {
+      homeDay.current = parseKey(d).getDate()
+      setAnchor(d)
+    }
+    setPicked(d)
+    setSheetDate(d)
+  }, [getAnchor])
+  // Month chips: do the (heavy) month change as a low-priority transition so the slide keeps animating.
+  const pickMonth = useCallback((d: string) => { startTransition(() => setAnchor(d)) }, [])
   const swipeUp = useCallback(() => setLeaveOpen(true), [])
   const pickFromSide = useCallback((d: string) => {
     homeDay.current = parseKey(d).getDate()
@@ -266,7 +278,7 @@ export default function HomeScreen({ token }: { token: string }) {
             onSignOut={() => setSignOutOpen(true)}
           />
 
-          <MonthStrip selected={anchor} byDate={byDate} court={court} onPick={setAnchor} />
+          <MonthStrip selected={anchor} byDate={byDate} court={court} onPick={pickMonth} />
 
           {court.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.filterScroll} contentContainerStyle={s.filterRow}>
@@ -313,7 +325,7 @@ export default function HomeScreen({ token }: { token: string }) {
               <Reveal variant="fade" style={s.fill}>
                 <MonthCalendar
                   year={shown.getFullYear()} month={shown.getMonth()} weekStart={settings.weekStart} byDate={byDate} holidayByDate={holidayByDate} noHearing={noHearing} judgeLeaves={judgeLeaves}
-                  selectedCourt={court} selected={picked === shownAnchor ? shownAnchor : undefined} flash={flash} colourOf={colourOf}
+                  selectedCourt={court} selected={picked ?? undefined} flash={flash} colourOf={colourOf}
                   onSelectDate={selectDate} onChangeMonth={step}
                   onSwipeUp={swipeUp}
                   refreshControl={refreshControl}

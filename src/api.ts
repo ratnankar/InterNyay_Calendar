@@ -72,9 +72,20 @@ export function googleLogin(idToken: string, accountType?: 'ADVOCATE' | 'ASSOCIA
 }
 
 async function allPages<T>(path: string, token: string, params: Record<string, string | number | undefined>): Promise<T[]> {
-  const out: T[] = []
-  for (let page = 0; page < 100; page++) {
-    const res = await get<Page<T>>(path, token, { ...params, page, size: 200 })
+  const size = 200
+  const first = await get<Page<T>>(path, token, { ...params, page: 0, size })
+  const out: T[] = Array.isArray(first?.content) ? [...first.content] : []
+  if (out.length === 0 || first.last) return out
+  // Page 0 says how many pages there are, so fetch the rest together instead of one after another.
+  const total = Math.min(100, Number(first.totalPages) || 0)
+  if (total > 1) {
+    const rest = await Promise.all(Array.from({ length: total - 1 }, (_, i) => get<Page<T>>(path, token, { ...params, page: i + 1, size })))
+    rest.forEach(res => { if (Array.isArray(res?.content)) out.push(...res.content) })
+    return out
+  }
+  // No page count from the server: fall back to walking the pages in order.
+  for (let page = 1; page < 100; page++) {
+    const res = await get<Page<T>>(path, token, { ...params, page, size })
     const rows = res?.content
     if (!Array.isArray(rows) || rows.length === 0) break
     out.push(...rows)

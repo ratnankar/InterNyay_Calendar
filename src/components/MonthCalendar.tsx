@@ -10,8 +10,9 @@ import { firstParty, inCourts } from '../hearings'
 import { leaveForEntry } from '../leave'
 import { itemOf } from '../listNo'
 import { HearingEntry, Holiday, JudgeLeave } from '../types'
-import { font, makeStyles, readable, theme, withAlpha } from '../theme'
+import { font, HOLIDAY_COLOURS, makeStyles, readable, theme, withAlpha } from '../theme'
 import HolidayFill from './HolidayFill'
+import { holidayCourtOf } from '../holidays'
 import LeaveBadge from './LeaveBadge'
 
 interface Props {
@@ -49,6 +50,7 @@ interface CellProps {
   isToday: boolean
 
   isSelected: boolean
+  holiday?: Holiday
   chips: Chip[]
   capacity: number
   roomy: boolean
@@ -57,20 +59,34 @@ interface CellProps {
   onSelect: (key: string) => void
 }
 
-const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, isSelected, chips, capacity, roomy, chipH, flashId, onSelect }: CellProps) {
+// Only the one flashing cell pays for animated values; the other ~200 cells (five months are kept
+// mounted) stay plain Views with no animation hooks at all.
+function FlashTile({ flashId, style, children }: { flashId: number; style: any; children: React.ReactNode }) {
   const s = useS()
   const reduce = useReduceMotion()
   const pop = useAnimatedValue(0)
   useEffect(() => {
-    if (flashId === undefined || reduce) return
+    if (reduce) return
     pop.setValue(1)
     const run = Animated.timing(pop, { toValue: 0, duration: 1100, easing: Easing.out(Easing.cubic), useNativeDriver: native })
     run.start()
     return () => run.stop()
   }, [flashId, reduce, pop])
-  // Only the one flashing cell needs an animated wrapper; the other ~120 stay plain Views,
-  // so a month change doesn't build native animated nodes for every day.
-  const Tile: any = flashId !== undefined ? Animated.View : View
+  return (
+    <Animated.View style={[style, { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] }]}>
+      <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} />
+      {children}
+    </Animated.View>
+  )
+}
+
+const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, inMonth, isToday, isSelected, holiday, chips, capacity, roomy, chipH, flashId, onSelect }: CellProps) {
+  const s = useS()
+  const Tile: any = flashId !== undefined ? FlashTile : View
+  const tileExtra = flashId !== undefined ? { flashId } : null
+  const hc = holiday ? holidayCourtOf(holiday) : null
+  const accent = hc && hc !== 'BOTH' ? HOLIDAY_COLOURS[hc].solid : theme.ink
+  const edge = hc && hc !== 'BOTH' ? HOLIDAY_COLOURS[hc].border : withAlpha(theme.ink, 0.12)
   const overflow = chips.length > capacity
   const visible = overflow ? chips.slice(0, Math.max(1, capacity - 1)) : chips
   const hidden = chips.length - visible.length
@@ -82,21 +98,20 @@ const DayCell = React.memo(function DayCell({ k, day, monthName, startOfMonth, i
       style={s.cell}
     >
       {(state) => (
-      <Tile style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, isSelected && s.tileSelected, flashId !== undefined ? { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] }) }] } : null]}>
-      {flashId !== undefined ? <Animated.View pointerEvents="none" style={[s.flash, { opacity: pop }]} /> : null}
+      <Tile {...tileExtra} style={[s.tile, (state as any).hovered && s.cellHover, state.pressed && s.cellPressed, holiday && s.tileHoliday, holiday && { borderColor: edge }, isSelected && s.tileSelected]}>
+      {holiday ? <HolidayFill holiday={holiday} soft /> : null}
       <View style={[s.num, isSelected && !isToday && s.numSelected, isToday && s.numToday]}>
-        <Text style={[s.numText, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday]}>
+        <Text style={[s.numText, holiday && !isToday && !isSelected && { color: accent, fontWeight: '600' }, isSelected && !isToday && s.numTextSelected, isToday && s.numTextToday]}>
           {startOfMonth ? `${day} ${monthName.slice(0, 3)}` : day}
         </Text>
       </View>
       {visible.map(c => {
         const ink = c.colour ? readable(c.colour) : null
         return (
-          <View key={c.key} style={[s.chip, roomy && s.chipRoomy, c.misc && s.chipMisc, { height: chipH }, c.colour ? { backgroundColor: c.colour } : c.muted ? s.chipMuted : null, !inMonth && s.chipOut]}>
-            {c.holiday ? <HolidayFill holiday={c.holiday} /> : null}
+          <View key={c.key} style={[s.chip, roomy && s.chipRoomy, c.holiday && s.chipHoliday, c.misc && s.chipMisc, { height: chipH }, c.colour ? { backgroundColor: c.colour } : c.muted ? s.chipMuted : null, !inMonth && s.chipOut]}>
             {c.misc && ink ? <View style={[s.miscBar, { backgroundColor: ink.ink }]} /> : null}
             {c.leave ? <LeaveBadge dot /> : null}
-            <Text style={[s.chipText, roomy && s.chipTextRoomy, ink ? { color: ink.ink } : null, c.muted && s.chipTextMuted]} numberOfLines={1}>{c.label}</Text>
+            <Text style={[s.chipText, roomy && s.chipTextRoomy, ink ? { color: ink.ink } : null, c.muted && s.chipTextMuted, c.holiday && { color: accent, fontWeight: '600' }]} numberOfLines={1}>{c.label}</Text>
           </View>
         )
       })}
@@ -175,6 +190,7 @@ const MonthGrid = React.memo(function MonthGrid({ year, month, width, viewport, 
               inMonth={c.date.getMonth() === month}
               isToday={c.key === today}
               isSelected={c.key === selected}
+              holiday={holidayByDate.get(c.key)}
               chips={c.chips}
               capacity={capacity}
               roomy={roomy}
@@ -205,14 +221,17 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
 
   const names = weekdayNames().map(n => n.slice(0, 3))
   const shared = { width, viewport, weekStart, byDate, holidayByDate, noHearing, judgeLeaves, selectedCourt, selected, flash, colourOf, onSelectDate }
-  const months = [-1, 0, 1].map(d => {
+  // Two months each side: the far ones are mounted in the background (see `settled`), so after a
+  // swipe the next neighbour is already built and a quick second swipe never shows a blank slot.
+  const months = [-2, -1, 0, 1, 2].map(d => {
     const date = new Date(year, month + d, 1)
     const y = date.getFullYear()
     const m = date.getMonth()
     return { y, m, n: y * 12 + m, rows: Math.ceil((monthOffset(y, m) + new Date(y, m + 1, 0).getDate()) / 7) }
   })
-  const settled = useDeferredValue(year * 12 + month)
-  const trackHeightValue = Math.max(...months.map(c => Math.max(MIN_ROW, viewport ? viewport / c.rows : MIN_ROW) * c.rows))
+  const current = year * 12 + month
+  const settled = useDeferredValue(current)
+  const trackHeightValue = Math.max(...months.filter(c => Math.abs(c.n - current) <= 1).map(c => Math.max(MIN_ROW, viewport ? viewport / c.rows : MIN_ROW) * c.rows))
 
   const trackHeight = trackHeightValue
   const headStyle = useMemo(() => [s.headTrack, { width: width * (2 * MONTH_SPAN + 1), left: -MONTH_SPAN * width, }, pager.style], [s, width, pager.style])
@@ -222,9 +241,8 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
     <View style={s.wrap} onLayout={e => setWidth(e.nativeEvent.layout.width)}>
       <View style={s.weekdays}>
         {width > 0 ? (
-          <GestureDetector gesture={pager.gesture}>
           <Reanimated.View style={headStyle}>
-            {months.map(c => (
+            {months.filter(c => Math.abs(c.n - current) <= 1).map(c => (
               <View key={c.n} style={[s.headSlot, { width, left: pager.place(c.n) }]}>
                 {names.map((l, i) => (
                   <View key={i} style={s.weekdayCell}>
@@ -234,7 +252,6 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
               </View>
             ))}
           </Reanimated.View>
-          </GestureDetector>
         ) : null}
       </View>
 
@@ -253,7 +270,7 @@ function MonthCalendar({ year, month, weekStart, byDate, holidayByDate, noHearin
           >
             {months.map(c => (
               <View key={c.n} style={[s.slot, { width, left: pager.place(c.n) }]}>
-                {c.n === year * 12 + month || Math.abs(c.n - settled) <= 1 ? <MonthGrid year={c.y} month={c.m} {...shared} /> : null}
+                {Math.abs(c.n - current) <= 1 || (settled === current && Math.abs(c.n - current) <= 2) ? <MonthGrid year={c.y} month={c.m} {...shared} /> : null}
               </View>
             ))}
           </Reanimated.View>
@@ -280,6 +297,7 @@ const useS = makeStyles(() => StyleSheet.create({
   tile: { flex: 1, alignItems: 'stretch', paddingTop: 5, borderRadius: 6, backgroundColor: theme.card },
   cellHover: { backgroundColor: theme.hoverSoft },
   cellPressed: { backgroundColor: theme.hover },
+  tileHoliday: { overflow: 'hidden', borderWidth: 1 },
   tileSelected: { backgroundColor: theme.blueSoft, borderWidth: 1.5, borderColor: theme.brand },
   flash: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 6, backgroundColor: withAlpha(theme.brand, 0.28) },
   num: { alignSelf: 'center', minWidth: 24, height: 24, paddingHorizontal: 5, borderRadius: 12, alignItems: 'center', justifyContent: 'center', marginBottom: 3 },
@@ -289,6 +307,7 @@ const useS = makeStyles(() => StyleSheet.create({
   numText: { ...font.caption, fontVariant: font.digits, fontWeight: '500', color: theme.ink },
   numTextToday: { color: theme.onBrandFill, fontWeight: '700' },
   chip: { flexDirection: 'row', alignItems: 'center', marginBottom: 2, marginHorizontal: 1, borderRadius: 4, paddingHorizontal: 4, overflow: 'hidden', backgroundColor: theme.brand },
+  chipHoliday: { backgroundColor: 'transparent' },
   chipMuted: { backgroundColor: theme.line },
   chipRoomy: { marginLeft: 0, marginRight: 6, paddingHorizontal: 8 },
   chipMisc: { paddingLeft: 9 },

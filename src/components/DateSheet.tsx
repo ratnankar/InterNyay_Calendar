@@ -153,10 +153,10 @@ export default function DateSheet({ token, date, entries, holiday, noHearing, ju
   if (!date && full) setFull(false)
   useEffect(() => {
     if (!date) return
-    const h = setTimeout(() => setFull(true), 350)
+    const h = setTimeout(() => setFull(true), 480)
     return () => clearTimeout(h)
   }, [date])
-  let budget = full ? Infinity : 6
+  let budget = full ? Infinity : 4
   const take = (list: HearingEntry[]) => {
     const part = full ? list : list.slice(0, Math.max(0, budget))
     budget -= part.length

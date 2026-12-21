@@ -19,14 +19,21 @@ import Tappable from './Tappable'
 
 type Value = string | number | null | undefined
 
+const LABEL_W = 96
+const RESULT_PAD = 10
+const RESULT_INSET = RESULT_PAD + 1 // padding + 1px border
+
 const CHEQUE_TITLE = 'Cheque Dishonour Details (Sec 138 NI Act)'
 
-function Line({ label, value }: { label: string; value: Value }) {
+// `inset` is for lines inside the bordered result box: the box's border + padding push the label
+// column right, so its label is made that much narrower and the values line up with the
+// Judge / Room / Client rows above it.
+function Line({ label, value, inset }: { label: string; value: Value; inset?: boolean }) {
   const s = useS()
   if (value === undefined || value === null || value === '') return null
   return (
     <View style={s.line}>
-      <Text style={s.label}>{label}</Text>
+      <Text style={[s.label, inset && s.labelInset]}>{label}</Text>
       <Text style={s.value}>{String(value)}</Text>
     </View>
   )
@@ -123,8 +130,8 @@ function HearingCard({ entry: e, colour, leave, highlighted, hideCourt, onNote }
 
         {hasResult ? (
           <View style={[s.result, { backgroundColor: withAlpha(colour, 0.08), borderColor: withAlpha(colour, 0.3) }]}>
-            <Line label="Outcome" value={e.outcome} />
-            <Line label={misc ? 'Hearing note' : 'Notes'} value={e.notes} />
+            <Line inset label="Outcome" value={e.outcome} />
+            <Line inset label={misc ? 'Hearing note' : 'Notes'} value={e.notes} />
           </View>
         ) : null}
 
@@ -208,9 +215,10 @@ const useS = makeStyles(() => StyleSheet.create({
   full: { marginTop: 10 },
   details: { marginTop: 10, gap: 5 },
   line: { flexDirection: 'row' },
-  label: { width: 96, flexShrink: 0, ...font.captionLong, color: theme.muted },
+  label: { width: LABEL_W, flexShrink: 0, ...font.captionLong, color: theme.muted },
+  labelInset: { width: LABEL_W - RESULT_INSET },
   value: { flex: 1, minWidth: 0, ...font.small, color: theme.ink },
-  result: { marginTop: 10, borderRadius: radius.sm, borderWidth: 1, padding: 10, gap: 5 },
+  result: { marginTop: 10, borderRadius: radius.sm, borderWidth: 1, paddingVertical: 9, paddingHorizontal: RESULT_PAD, gap: 5 },
   vcPill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', borderRadius: radius.pill, marginTop: 8, overflow: 'hidden' },
   vcJoin: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingLeft: 11, paddingRight: 9, paddingVertical: 4 },
   vcJoinText: { ...font.caption, fontWeight: '700', color: theme.onBrand },

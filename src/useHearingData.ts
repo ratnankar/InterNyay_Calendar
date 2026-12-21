@@ -62,33 +62,47 @@ export function useHearingData(token: string, userId?: number | string) {
       }
       const old = saved.current
       let miscProblem = false
-      const [cases, rows, hol, noH, table, jl, prefs, apps] = await Promise.all([
-        fetchCases(token),
-        fetchHearings(token, addDays(today, -400), addDays(today, 800)),
-        fetchHolidays(token).catch(() => null),
-        fetchNoHearingDates(token).catch(() => null),
-        fetchCourts(token).catch(() => null),
-        fetchJudgeLeaves(token).catch(() => null),
-        fetchCourtPreferences(token).catch(() => undefined),
-        fetchMiscApplications(token).catch((e: unknown) => {
-          const status = errorStatus(e)
-          if (status === 403 || status === 404) return [] as MiscApplication[]
-          miscProblem = true
-          return null
-        }),
-      ])
+      // Start everything at once, but show the hearings as soon as the two core requests are in.
+      // The slower extras (misc. applications, holidays, leaves ...) are added as each one arrives
+      // instead of holding the whole calendar back until the slowest one finishes.
+      const holP = fetchHolidays(token).catch(() => null)
+      const noHP = fetchNoHearingDates(token).catch(() => null)
+      const tableP = fetchCourts(token).catch(() => null)
+      const jlP = fetchJudgeLeaves(token).catch(() => null)
+      const prefsP = fetchCourtPreferences(token).catch(() => undefined)
+      const appsP = fetchMiscApplications(token).catch((e: unknown) => {
+        const status = errorStatus(e)
+        if (status === 403 || status === 404) return [] as MiscApplication[]
+        miscProblem = true
+        return null
+      })
+      const [cases, rows] = await Promise.all([fetchCases(token), fetchHearings(token, addDays(today, -400), addDays(today, 800))])
       const fresh: HearingSnapshot = {
         savedAt: Date.now(),
         cases, rows,
-        apps: Array.isArray(apps) ? apps : old?.apps || [],
-        holidays: Array.isArray(hol) ? hol : old?.holidays || [],
-        noHearing: Array.isArray(noH) ? noH : old?.noHearing || [],
-        courts: Array.isArray(table) ? table : old?.courts || [],
-        judgeLeaves: Array.isArray(jl) ? jl : old?.judgeLeaves || [],
-        courtPrefs: prefs === undefined ? old?.courtPrefs ?? null : prefs,
+        apps: old?.apps || [],
+        holidays: old?.holidays || [],
+        noHearing: old?.noHearing || [],
+        courts: old?.courts || [],
+        judgeLeaves: old?.judgeLeaves || [],
+        courtPrefs: old?.courtPrefs ?? null,
       }
-      if (miscProblem) setNotice('Miscellaneous applications could not be loaded, so they are missing from the calendar.')
       show(fresh, today)
+      setLoading(false)
+      await Promise.all([
+        holP.then(hol => { if (Array.isArray(hol)) { fresh.holidays = hol; setHolidays(hol) } }),
+        noHP.then(noH => { if (Array.isArray(noH)) { fresh.noHearing = noH; setNoHearing(new Set(noH)) } }),
+        tableP.then(table => { if (Array.isArray(table)) { fresh.courts = table; setCourtNames([...new Set(table.map(r => (r.court || '').trim()).filter(Boolean))]) } }),
+        jlP.then(jl => { if (Array.isArray(jl)) { fresh.judgeLeaves = jl; setJudgeLeaves(jl) } }),
+        prefsP.then(prefs => { if (prefs !== undefined) { fresh.courtPrefs = prefs; setCourtPrefs(prefs) } }),
+        appsP.then(apps => {
+          if (!Array.isArray(apps)) return
+          fresh.apps = apps
+          setEntries(buildEntries(fresh.cases, fresh.rows, today, apps))
+        }),
+      ])
+      fresh.savedAt = Date.now()
+      if (miscProblem) setNotice('Miscellaneous applications could not be loaded, so they are missing from the calendar.')
       if (keep) { saved.current = fresh; saveHearingCache(userId, fresh) }
       lastLoaded.current = Date.now()
     } catch (e) {

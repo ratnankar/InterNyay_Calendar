@@ -9,11 +9,11 @@ import { useAnimatedValue } from './hooks'
 export const native = Platform.OS !== 'web'
 
 // One knob for the whole app: 1 = original speed, higher = slower.
-export const SLOW = 1.3
+export const SLOW = 1
 export const slow = (ms: number) => Math.round(ms * SLOW)
 
-export const duration = { fast: slow(260), base: slow(480), slow: slow(760) }
-export const SPRING_MS = slow(560)
+export const duration = { fast: slow(220), base: slow(360), slow: slow(600) }
+export const SPRING_MS = slow(460)
 
 export const ease = {
   standard: Easing.bezier(0.2, 0, 0, 1),
@@ -127,7 +127,7 @@ export function useFadePager(order: number, onStep: (delta: number) => void, dis
 
 export const MONTH_SPAN = 1000
 
-const MONTH_SLIDE = 820
+const MONTH_SLIDE = 480
 const MONTH_EASE = UIEasing.bezier(0.3, 0.7, 0.2, 1)
 // Release animation: ease-out quad, so it begins at the finger's speed and then slows to a stop.
 const RELEASE_EASE = UIEasing.out(UIEasing.quad)
