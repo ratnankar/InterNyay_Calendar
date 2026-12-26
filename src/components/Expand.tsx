@@ -93,15 +93,19 @@ export default function Expand({ open, children, style }: Props) {
 
   const onLayout = (h: number) => {
     measured.current = h
+    // Keep the height current while at rest, so a later close starts from the real size.
+    if (phase.current === 'idle') height.set(h)
     if (phase.current === 'opening' && h > 0 && Math.abs(h - target.current) > 0.5) animate(h, true, target.current < 0 ? duration.base : duration.fast)
   }
 
-  const heightStyle = useAnimatedStyle(() => ({ height: height.get() }))
+  // Always attached: detaching an animated style leaves its last height on the native view, which
+  // stops the box growing when something inside it (Hearing History) opens later.
+  const heightStyle = useAnimatedStyle(() => ({ height: fixed ? height.get() : 'auto' }), [fixed])
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.get() }))
 
   if (!mounted) return null
   return (
-    <Reanimated.View style={[style, fixed ? [heightStyle, { overflow: 'hidden' }] : null]}>
+    <Reanimated.View style={[style, heightStyle, fixed ? { overflow: 'hidden' } : null]}>
       <Reanimated.View
         style={[fadeStyle, fixed ? { position: 'absolute', top: 0, left: 0, right: 0 } : null]}
         onLayout={e => onLayout(e.nativeEvent.layout.height)}
